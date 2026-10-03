@@ -37,13 +37,14 @@ config.local.*
 !/data/README.md
 processed_data/*
 !processed_data/README.md
-outputs/*
-!outputs/README.md
-!outputs/us_trend_alerts/
-outputs/us_trend_alerts/*
-!outputs/us_trend_alerts/README.md
+# outputs/*
+# !outputs/README.md
+# !outputs/us_trend_alerts/
+# outputs/us_trend_alerts/*
+# !outputs/us_trend_alerts/README.md
 logs/
-
+重构验证/
+重构验证 忽略/
 # Research source and analysis documents are versioned; generated backtest
 # result trees are not release inputs.
 /research/**/outputs/
@@ -52,5 +53,7 @@ logs/
 .tmp/
 test-temp/
 deliverables/
-
+outputs/
+# docs/
+# tests/
 # Keep source, tests, documentation, examples, and research scripts tracked.
