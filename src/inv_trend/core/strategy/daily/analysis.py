@@ -8,10 +8,12 @@ presentation dependency.
 
 from __future__ import annotations
 
+from inv_trend.core.math_utils import finite_float as _number
+
 from dataclasses import dataclass
-import hashlib
-import math
 from typing import Any, Mapping
+
+from ...identity import stable_id as _stable_id
 
 import pandas as pd
 
@@ -748,12 +750,6 @@ def _column_scalar(frame: pd.DataFrame, column: str) -> Any:
     return values[-1] if len(values) else None
 
 
-def _number(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
 
 
 def _stop_position(frame: pd.DataFrame, position: int) -> int:
@@ -761,10 +757,6 @@ def _stop_position(frame: pd.DataFrame, position: int) -> int:
     if stop < 1 or stop > len(frame):
         raise IndexError("daily analysis position is outside the prepared frame")
     return stop
-
-
-def _stable_id(*parts: Any) -> str:
-    return hashlib.sha256("|".join(map(str, parts)).encode("utf-8")).hexdigest()[:24]
 
 
 __all__ = [

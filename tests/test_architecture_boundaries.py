@@ -140,7 +140,46 @@ def test_observability_does_not_depend_on_data_or_strategy_adapters() -> None:
     assert violations == []
 
 
-def test_adapter_reverse_dependencies_are_an_explicit_transition_allowlist() -> None:
+def test_ports_only_depend_on_pure_layers() -> None:
+    """Interface contracts must stay importable from every layer below them."""
+
+    root = Path(__file__).parents[1] / "src" / "inv_trend" / "ports"
+    banned = {
+        "inv_trend.application", "inv_trend.adapters", "inv_trend.data",
+        "inv_trend.storage", "inv_trend.observability", "inv_trend.monitoring",
+        "inv_trend.notifications", "inv_trend.cli",
+    }
+    violations = []
+    for source in root.rglob("*.py"):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            elif isinstance(node, ast.Call):
+                names = _dynamic_import_names(node)
+            for name in names:
+                if _is_banned(name, banned):
+                    violations.append(f"{source.name}: {name}")
+    assert violations == []
+
+
+def test_adapters_do_not_depend_on_the_application_package() -> None:
+    """Adapter code must never import the use-case layer above it.
+
+    ``adapters -> observability`` is deliberately *not* checked here.  The
+    presentation package owns rendering only — it is already forbidden from
+    importing ``data`` or ``adapters`` — so a filesystem publisher composing an
+    HTML renderer is a *downward* dependency, not a reversed one; forcing it
+    out would require the application layer (which may not import
+    ``observability``) to build the default renderer, and direct
+    ``DailyMarketScanService`` constructions rely on that default.  The exact
+    package graph, including that edge, is pinned by ``DECLARED_PACKAGE_EDGES``
+    above, so the pair still cannot grow.
+    """
+
     root = Path(__file__).parents[1] / "src" / "inv_trend" / "adapters"
     observed: set[tuple[str, str]] = set()
     for source in root.rglob("*.py"):
@@ -154,31 +193,10 @@ def test_adapter_reverse_dependencies_are_an_explicit_transition_allowlist() -> 
             elif isinstance(node, ast.Call):
                 names = _dynamic_import_names(node)
             for name in names:
-                if _is_banned(name, {"inv_trend.application", "inv_trend.observability"}):
+                if _is_banned(name, {"inv_trend.application"}):
                     observed.add((source.relative_to(root).as_posix(), name))
 
-    assert observed == {
-        (
-            "daily/artifact_publisher.py",
-            "inv_trend.application.daily.artifact_publication",
-        ),
-        ("daily/artifact_publisher.py", "inv_trend.application.daily.ports"),
-        ("daily/composition.py", "inv_trend.application.daily.ports"),
-        ("daily/composition.py", "inv_trend.observability.daily"),
-        ("daily/data_lineage.py", "inv_trend.application.daily.ports"),
-        (
-            "daily/stage_runtime_adapters.py",
-            "inv_trend.application.daily.artifact_publication",
-        ),
-        (
-            "multi_asset/data/core_dataset.py",
-            "inv_trend.application.backtest.execution",
-        ),
-        (
-            "multi_asset/data/core_dataset.py",
-            "inv_trend.application.backtest.single_artifacts",
-        ),
-    }
+    assert observed == set()
 
 
 def test_historical_data_does_not_depend_on_strategy_or_application_packages() -> None:
@@ -205,7 +223,7 @@ def test_source_has_one_canonical_package_namespace() -> None:
     repository = Path(__file__).parents[1]
     source = repository / "src" / "inv_trend"
     assert {
-        "domain", "core", "data", "application", "adapters", "integrations",
+        "domain", "core", "data", "infra", "application", "adapters", "integrations",
         "observability", "cli",
     } <= {
         path.name for path in source.iterdir() if path.is_dir()
@@ -222,6 +240,26 @@ def test_source_has_one_canonical_package_namespace() -> None:
             "turtle_multi_asset",
         )
     )
+
+
+def test_okx_order_port_is_declared_research_only_without_runtime_callers() -> None:
+    """The guarded OKX client exists, but no runtime package may import it yet.
+
+    Wiring it into an execution module is a deliberate product decision; until
+    then this contract keeps the "has an order client but nothing calls it"
+    state explicit instead of silently drifting.
+    """
+
+    source_root = Path(__file__).parents[1] / "src" / "inv_trend"
+    allowed = {source_root / "integrations" / "okx.py",
+               source_root / "integrations" / "__init__.py"}
+    callers = {
+        source.relative_to(source_root).as_posix()
+        for source in source_root.rglob("*.py")
+        if source not in allowed
+        and "inv_trend.integrations.okx" in _imported_modules(source)
+    }
+    assert callers == set()
 
 
 def _is_banned(name: str, banned: set[str]) -> bool:
@@ -242,3 +280,121 @@ def _dynamic_import_names(node: ast.Call) -> list[str]:
         return []
     first = node.args[0]
     return [first.value] if isinstance(first, ast.Constant) and isinstance(first.value, str) else []
+
+
+# --- Package-level dependency contract -------------------------------------
+#
+# ``DECLARED_PACKAGE_EDGES`` is the complete, reviewed package-to-package import
+# graph.  A new pair must be deliberate, so the test fails until it is added
+# here; this is the structure-refactor counterpart of the whitespace-forbidden
+# ``adapters`` allowlist below.
+#
+# ``KNOWN_PACKAGE_CYCLES`` is the shrink-only progress counter for the refactor:
+# it lists the bidirectional package pairs still awaiting removal and must
+# eventually become empty.
+
+_SOURCE_ROOT = Path(__file__).parents[1] / "src" / "inv_trend"
+
+DECLARED_PACKAGE_EDGES: frozenset[tuple[str, str]] = frozenset({
+    ("adapters", "config"),
+    ("adapters", "core"),
+    ("adapters", "data"),
+    ("adapters", "domain"),
+    ("adapters", "infra"),
+    ("adapters", "observability"),
+    ("adapters", "ports"),
+    ("application", "adapters"),
+    ("application", "config"),
+    ("application", "core"),
+    ("application", "data"),
+    ("application", "domain"),
+    ("application", "infra"),
+    ("application", "ports"),
+    ("application", "storage"),
+    ("cli", "adapters"),
+    ("cli", "application"),
+    ("cli", "config"),
+    ("cli", "core"),
+    ("cli", "data"),
+    ("cli", "infra"),
+    ("cli", "monitoring"),
+    ("cli", "notifications"),
+    ("cli", "observability"),
+    ("cli", "storage"),
+    ("data", "core"),
+    ("data", "infra"),
+    ("data", "storage"),
+    ("integrations", "adapters"),
+    ("monitoring", "adapters"),
+    ("monitoring", "core"),
+    ("monitoring", "data"),
+    ("monitoring", "infra"),
+    ("monitoring", "observability"),
+    ("notifications", "monitoring"),
+    ("notifications", "observability"),
+    ("observability", "core"),
+    ("ports", "core"),
+    ("storage", "core"),
+    ("storage", "infra"),
+})
+
+KNOWN_PACKAGE_CYCLES: frozenset[frozenset[str]] = frozenset()
+
+
+def _imported_modules(source: Path) -> list[str]:
+    """Return every literal ``inv_trend.*`` module name imported by ``source``."""
+
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            found.append(_absolute_import_target(node, source))
+        elif isinstance(node, ast.Call):
+            found.extend(_dynamic_import_names(node))
+    return [item for item in found if item]
+
+
+def _absolute_import_target(node: ast.ImportFrom, source: Path) -> str:
+    """Resolve a (possibly relative) ``from`` import to its absolute module."""
+
+    if not node.level:
+        return node.module or ""
+    package = ["inv_trend", *source.relative_to(_SOURCE_ROOT).parts[:-1]]
+    base = package[: len(package) - (node.level - 1)]
+    if node.module:
+        base = base + node.module.split(".")
+    return ".".join(base)
+
+
+def _package_edges() -> set[tuple[str, str]]:
+    """Return the distinct importer-package -> imported-package edge set."""
+
+    edges: set[tuple[str, str]] = set()
+    for source in _SOURCE_ROOT.rglob("*.py"):
+        importer = source.relative_to(_SOURCE_ROOT).parts[0]
+        for target in _imported_modules(source):
+            if not target.startswith("inv_trend."):
+                continue
+            imported = target.split(".")[1]
+            if imported != importer:
+                edges.add((importer, imported))
+    return edges
+
+
+def test_package_dependency_graph_matches_the_declared_contract() -> None:
+    """The package graph is exactly the reviewed set; drift must be deliberate."""
+
+    assert _package_edges() == set(DECLARED_PACKAGE_EDGES)
+
+
+def test_only_the_declared_package_cycles_remain() -> None:
+    """Bidirectional package pairs are the refactor's measurable counter."""
+
+    edges = _package_edges()
+    cycles = {frozenset(pair) for pair in edges if (pair[1], pair[0]) in edges}
+    assert cycles == set(KNOWN_PACKAGE_CYCLES), (
+        "package cycle set changed; update KNOWN_PACKAGE_CYCLES only when a cycle "
+        f"has been removed, never added: {sorted(tuple(sorted(c)) for c in cycles)}"
+    )

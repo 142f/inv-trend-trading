@@ -15,17 +15,27 @@ import threading
 import time
 from uuid import uuid4
 
-from inv_trend.data.models import parse_utc_datetime, to_rfc3339_utc
+from inv_trend.infra.integrity import sha256_file as file_hash
+from inv_trend.infra.文件操作 import atomic_write, sync_directory
+from inv_trend.infra.时间 import parse_utc_datetime, to_rfc3339_utc
+
+__all__ = [
+    "Lease", "atomic_write", "beneath", "closing_connection", "connect", "digest",
+    "encoded", "file_hash", "immutable_json", "lease_active", "now",
+    "process_identity", "redact", "segment", "sync_directory", "transaction",
+]
 
 
 def now():
     return to_rfc3339_utc(datetime.now(timezone.utc))
 
 
+_SECRET = re.compile(r"(?:password|passwd|secret|api[_-]?key|access[_-]?token|authorization|private[_-]?key)", re.I)
+
+
 def redact(value):
-    secret = re.compile(r"(?:password|passwd|secret|api[_-]?key|access[_-]?token|authorization|private[_-]?key)", re.I)
     if isinstance(value, dict):
-        return {str(k): "[REDACTED]" if secret.search(str(k)) else redact(v) for k, v in value.items()}
+        return {str(k): "[REDACTED]" if _SECRET.search(str(k)) else redact(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [redact(v) for v in value]
     if isinstance(value, str):
@@ -42,12 +52,30 @@ def digest(value):
     return hashlib.sha256(encoded(value)).hexdigest()
 
 
-def file_hash(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
+def immutable_json(path, value):
+    """Write a frozen JSON record once; O_EXCL forbids overwrite/races.
+
+    This lived in ``inv_trend.core.滚动协议`` until the storage layer stopped
+    reaching back into the application layer: writing bytes to a file or store
+    is a storage responsibility, so the function belongs here.
+    """
+    from inv_trend.storage.研究结果_v3 import store_for
+    store = store_for(path)
+    if store is not None:
+        payload = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False, default=str).encode()
+        store.put_document(path, payload, kind="research_audit", idempotent=False)
+        return hashlib.sha256(payload).hexdigest()
+    path = Path(path)
+    payload = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False, default=str).encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # O_EXCL prevents overwrite/races; no mutable "latest" can rewrite a frozen choice.
+    with path.open("xb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    return hashlib.sha256(payload).hexdigest()
+
+
 
 
 def beneath(root, path):
@@ -64,30 +92,8 @@ def segment(value):
     return value
 
 
-def sync_directory(path):
-    # Windows does not expose portable directory fsync through Python. File
-    # flush + same-volume rename is tested separately from power-loss durability.
-    if os.name != "nt":
-        fd = os.open(path, os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
 
 
-def atomic_write(path, content):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
-    try:
-        with tmp.open("xb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(tmp, path)
-        sync_directory(path.parent)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def connect(path):
