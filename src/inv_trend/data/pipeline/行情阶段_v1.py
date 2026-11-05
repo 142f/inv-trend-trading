@@ -49,6 +49,7 @@ from ..processing import (
     RULE_VERSION,
     NormalizationResult,
     assess_quality,
+    audit_published_frame,
     normalize_bars,
     resample_ohlcv_session,
 )
@@ -227,15 +228,6 @@ def _legacy_instrument(symbol: str) -> InstrumentConfig:
                             asset_class="legacy", market="legacy", instrument_type="spot", quote_currency="USD",
                             timezone="UTC", session="24x7", primary_source="legacy_csv")
 
-
-def _group_consecutive(stamps: pd.DatetimeIndex, delta: pd.Timedelta) -> list[list[pd.Timestamp]]:
-    groups: list[list[pd.Timestamp]] = []
-    for stamp in stamps:
-        if groups and stamp - groups[-1][-1] == delta:
-            groups[-1].append(stamp)
-        else:
-            groups.append([stamp])
-    return groups
 
 
 # ---------------------------------------------------------------------------
@@ -481,9 +473,15 @@ class BarsCore:
         combined, conflicts, rejected_incoming = merge(
             instrument.symbol, timeframe, clean, existing=existing_curated,
         )
-        full_result = NormalizationResult(combined, pd.DataFrame(), normalized.audit, 0, 0,
-                                          int(combined.get("quality_flags", pd.Series(dtype=str)).astype(str).str.contains("extreme_jump_review").sum()),
-                                          len(conflicts))
+        # Carry the counters produced while cleaning this run instead of asserting
+        # zero: hard-coded zeros made every report score >= 85 and marked every
+        # dataset backtest-suitable even when duplicates or bad OHLCV were dropped.
+        full_result = NormalizationResult(
+            combined, normalized.quarantine, normalized.audit,
+            normalized.duplicate_count, normalized.ohlc_anomaly_count,
+            int(combined.get("quality_flags", pd.Series(dtype=str)).astype(str).str.contains("extreme_jump_review").sum()),
+            len(conflicts),
+        )
         quality = assess_quality(full_result, instrument, timeframe, provider=result.source,
                                  requested_start=start, requested_end=end)
         quality.provider_available_start = str(result.metadata.get("provider_available_start", ""))
@@ -606,10 +604,15 @@ class BarsCore:
                 asset_class=instrument.asset_class, timeframe=timeframe, version=dataset_version,
                 run_id=request_id, activate=False,
             )
+            # The dataset-level report is what certification reads later, so the
+            # expected window must come from what was requested, never from the
+            # data that actually arrived: using the actual head makes every
+            # truncated dataset certify itself.
+            dataset_window_start = min(pd.Timestamp(start), curated_view["timestamp"].min())
             dataset_quality = assess_quality(
-                NormalizationResult(curated_view, pd.DataFrame(), [], 0, 0, 0, 0),
+                audit_published_frame(curated_view),
                 instrument, timeframe, provider=result.source,
-                requested_start=curated_view["timestamp"].min().to_pydatetime(),
+                requested_start=dataset_window_start.to_pydatetime(),
                 requested_end=(curated_view["timestamp"].max() + pd.Timedelta(FRAME_DELTAS[timeframe])).to_pydatetime(),
             )
             dataset_quality.provider_available_start = str(
@@ -658,11 +661,12 @@ class BarsCore:
         elif status == "REVIEW_REQUIRED":
             # Review candidates preserve both sides of every conflict so a human
             # can approve either the published (base) or the incoming values.
+            # Read the published base once: each call re-reads the Parquet file,
+            # re-hashes it and globs the curated tree.
             candidate_dir = Path("reviews") / f"candidate={request_id}"
-            if not self._existing_curated(instrument, timeframe).empty:
-                self.lake.write_frame(
-                    self._existing_curated(instrument, timeframe), candidate_dir / "base.parquet"
-                )
+            base_frame = self._existing_curated(instrument, timeframe)
+            if not base_frame.empty:
+                self.lake.write_frame(base_frame, candidate_dir / "base.parquet")
             if not rejected_incoming.empty:
                 self.lake.write_frame(rejected_incoming, candidate_dir / "incoming.parquet")
             if conflicts:
@@ -678,7 +682,7 @@ class BarsCore:
                                   "timeframe": timeframe, "instrument_id": instrument.instrument_id,
                                   "dataset_version": dataset_version,
                                   "conflict_count": len(conflicts),
-                                  "base_rows": len(self._existing_curated(instrument, timeframe)),
+                                  "base_rows": len(base_frame),
                                   "incoming_rows": len(rejected_incoming),
                                   "file_hashes": {path_text(path, self.lake.root): sha256_file(path)
                                                   for path in candidate_files},
