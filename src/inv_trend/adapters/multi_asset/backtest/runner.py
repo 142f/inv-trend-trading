@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace, field
-import hashlib
-import json
 from typing import Any, Mapping
 
 import numpy as np
@@ -31,6 +29,9 @@ from ..strategy.budget_policy import PortfolioBudgetPolicy
 from ..strategy.engine import MultiAssetTurtleStrategy
 from ..strategy.sizing import _round_down
 from .metrics import compute_backtest_metrics
+from .runner_accounting import AccountAccountingMixin
+from .runner_helpers import _fill_cash_cost, _stable_intent_id
+from .runner_reporting import TradeReportingMixin
 from ..config import BacktestConfig
 
 
@@ -66,7 +67,7 @@ def _resolve_rules(
     return TurtleRules(**dict(configured_rules))
 
 
-class TurtleBacktester:
+class TurtleBacktester(TradeReportingMixin, AccountAccountingMixin):
     """收盘确认、下一根 K 线开盘成交的研究型回测器。
 
     该实现用于参数研究和行为验证，不替代交易所级撮合、队列位置和真实订单状态机。
@@ -523,47 +524,6 @@ class TurtleBacktester:
                               ))
         return fields
 
-    def _mark_equity_at_open(
-        self,
-        cash: float,
-        state: PortfolioState,
-        prices_at_open: Mapping[str, float],
-    ) -> float:
-        equity = cash
-        for symbol, position in state.positions.items():
-            price = prices_at_open.get(symbol)
-            spec = self.specs.get(symbol)
-            if price is None or spec is None:
-                continue
-            if self.cash_model == "cash":
-                equity += position.market_value(price, spec.point_value)
-            else:
-                equity += position.unrealized_pnl(price, spec.point_value)
-        return float(equity)
-
-    def _causal_prices_at_open(self, date: pd.Timestamp) -> dict[str, float]:
-        """Price every asset causally for fill-time portfolio risk checks.
-
-        A symbol trading on ``date`` uses its opening price.  A closed market
-        uses the last completed close strictly before ``date`` so an existing
-        position cannot disappear from portfolio risk and leverage totals.
-        """
-
-        if self._event_active is not None:
-            return dict(self._known_prices)
-        prices: dict[str, float] = {}
-        for symbol in self.specs:
-            current = self.market_data.row_at_date(symbol, date)
-            if current is not None:
-                price = float(current["open"])
-            else:
-                previous = self.market_data.row_at_previous(symbol, date)
-                if previous is None:
-                    continue
-                price = float(previous["close"])
-            if np.isfinite(price) and price > 0:
-                prices[symbol] = price
-        return prices
 
     def _execute_orders(
         self,
@@ -881,77 +841,6 @@ class TurtleBacktester:
             trade_detail_rows,
         )[0]
 
-    def _price_slippage_enabled(self):
-        return self.execution_policy is not None and self.execution_policy.price_slippage
-
-    def _execution_price(self, order, reference, spec):
-        if not self._price_slippage_enabled():
-            return reference
-        direction = order.side if order.action in {"open", "add"} else -order.side
-        return reference * (1 + direction * spec.slippage_bps / 10000.)
-
-    def _order_row(
-        self,
-        date: pd.Timestamp,
-        order: Order,
-        fill_price: float,
-        cost: float,
-        spec: AssetSpec,
-        side: int | None = None,
-        qty: float | None = None,
-        system: str | None = None,
-    ) -> dict:
-        row_side = order.side if side is None else side
-        row_qty = order.qty if qty is None else qty
-        row_system = order.system if system is None else system
-        extra = {}
-        spread_cost = (
-            abs(row_qty * fill_price * spec.point_value) * spec.spread_bps / 10000.0 if cost else 0.0
-        )
-        if self.execution_policy is not None:
-            direction = row_side if order.action in {"open", "add"} else -row_side
-            reference = fill_price / (1 + direction*spec.slippage_bps/10000.) if self._price_slippage_enabled() else fill_price
-            extra = {"reference_price":reference, "fee_cost":cost - spread_cost if cost else 0.,
-                "slippage_cost":abs(row_qty*(fill_price-reference)*spec.point_value) if self._price_slippage_enabled() else 0.,
-                "fill_phase":self._event_phase,
-                "candidate_id":order.metadata.get("candidate_id", self._policy_id),
-                "fill_time_precision":"会话开盘或收盘入账；区间触发时刻未知"}
-        trace = {}
-        if getattr(self.strategy, "emit_order_trace", False):
-            trace = {
-                "decision_id": order.metadata.get("decision_id"),
-                "trigger": order.metadata.get("trigger", order.reason),
-                "metadata_json": json.dumps(
-                    dict(order.metadata),
-                    ensure_ascii=False,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                    default=str,
-                ),
-            }
-        if "execution_resolution" in order.metadata:
-            resolution = order.metadata["execution_resolution"]
-            extra.update(status="partial" if "scaled" in resolution else "filled",
-                         resolution=resolution, requested_qty=order.metadata["requested_qty"])
-        return {
-            **extra,
-            "time": date,
-            "symbol": order.symbol,
-            "action": order.action,
-            "side": row_side,
-            "qty": row_qty,
-            "fill_price": fill_price,
-            "cost": cost,
-            **({"spread_cost": spread_cost} if spread_cost else {}),
-            "reason": order.reason,
-            "system": row_system,
-            "risk_1n_pct": order.risk_1n_pct,
-            "signal_price": order.signal_price,
-            "n_at_signal": order.n_at_signal,
-            "stop_price": order.stop_price,
-            "notional": abs(row_qty * fill_price * spec.point_value),
-            **trace,
-        }
 
     def _record_completed_trade(
         self,
@@ -990,197 +879,6 @@ class TurtleBacktester:
             )
         )
 
-    def _trade_row(
-        self,
-        exit_time: pd.Timestamp,
-        order: Order,
-        position: Position,
-        exit_price: float,
-        exit_cost: float,
-        gross_pnl: float,
-        spec: AssetSpec,
-    ) -> dict:
-        entry_cost = position.entry_cost
-        net_pnl = gross_pnl - entry_cost - exit_cost - position.carry_cost
-        entry_time = pd.Timestamp(position.first_entry_time)
-        holding_bars = self.market_data.holding_bars(
-            position.symbol,
-            self._entry_labels.get((position.symbol, entry_time), entry_time),
-            self._label_at_event(position.symbol, exit_time),
-        )
-        return {
-            "entry_time": position.first_entry_time,
-            "exit_time": exit_time,
-            "symbol": position.symbol,
-            "system": position.system,
-            "side": position.side,
-            "side_name": "long" if position.side == LONG else "short",
-            "entry_reason": position.entry_reason,
-            "exit_reason": order.reason,
-            "exit_type": _exit_type(order.reason),
-            "unit_count": position.unit_count,
-            "add_count": max(position.unit_count - 1, 0),
-            "qty": position.total_qty,
-            "first_entry_price": position.first_entry_price,
-            "avg_entry": position.avg_entry_price,
-            "last_add_time": position.last_add_time,
-            "last_add_price": position.last_add_price,
-            "exit_price": exit_price,
-            "initial_stop": position.units[0].stop_price_at_entry if position.units else 0.0,
-            "final_stop": position.stop_price,
-            "first_n": position.units[0].n_at_entry if position.units else 0.0,
-            "last_n": position.units[-1].n_at_entry if position.units else 0.0,
-            "entry_cost": entry_cost,
-            "exit_cost": exit_cost,
-            "total_cost": entry_cost + exit_cost + position.carry_cost,
-            **({"carry_cost": position.carry_cost} if position.carry_cost else {}),
-            "gross_pnl": gross_pnl,
-            "pnl": net_pnl,
-            "notional_at_exit": abs(position.total_qty * exit_price * spec.point_value),
-            "holding_bars": holding_bars,
-        }
-
-    def _trade_detail_rows(
-        self,
-        exit_time: pd.Timestamp,
-        order: Order,
-        position: Position,
-        exit_price: float,
-        exit_cost: float,
-        gross_pnl: float,
-        spec: AssetSpec,
-    ) -> list[dict]:
-        trade_net = gross_pnl - position.entry_cost - exit_cost - position.carry_cost
-        rows: list[dict] = []
-        total_qty = position.total_qty
-        for idx, unit in enumerate(position.units, start=1):
-            unit_gross = (
-                position.side
-                * unit.qty
-                * (exit_price - unit.entry_price)
-                * spec.point_value
-            )
-            unit_exit_cost = exit_cost * (unit.qty / total_qty) if total_qty else 0.0
-            unit_carry_cost = unit.carry_cost
-            rows.append(
-                {
-                    "entry_time": unit.entry_time,
-                    "exit_time": exit_time,
-                    "symbol": position.symbol,
-                    "system": position.system,
-                    "side": position.side,
-                    "side_name": "long" if position.side == LONG else "short",
-                    "unit_index": idx,
-                    "unit_count": position.unit_count,
-                    "entry_reason": unit.reason,
-                    "exit_reason": order.reason,
-                    "exit_type": _exit_type(order.reason),
-                    "qty": unit.qty,
-                    "entry_price": unit.entry_price,
-                    "exit_price": exit_price,
-                    "n_at_entry": unit.n_at_entry,
-                    "stop_at_entry": unit.stop_price_at_entry,
-                    "final_stop": position.stop_price,
-                    "entry_cost": unit.entry_cost,
-                    "allocated_exit_cost": unit_exit_cost,
-                    "gross_pnl": unit_gross,
-                    "pnl": unit_gross - unit.entry_cost - unit_exit_cost - unit_carry_cost,
-                    **({"allocated_carry_cost": unit_carry_cost} if unit_carry_cost else {}),
-                    "whole_trade_pnl": trade_net,
-                }
-            )
-        return rows
-
-    def _gross_notional(self, state):
-        return float(sum(abs(position.total_qty*self._known_prices.get(symbol,position.avg_entry_price)
-                         *self.specs[symbol].point_value) for symbol,position in state.positions.items()))
-
-    def _accrue_calendar_cost(self, when, cash, state):
-        policy = self.execution_policy
-        if policy is None or not policy.charge_calendar_carry:
-            return cash
-        for symbol, position in state.positions.items():
-            spec = self.specs[symbol]
-            rate = policy.financing_bps_per_year/10000.
-            if position.side == SHORT:
-                rate += policy.short_borrow_bps_per_year/10000.
-            mark = self._known_prices.get(symbol,position.avg_entry_price)
-            for unit_index, unit in enumerate(position.units):
-                key = (symbol,unit.entry_time,unit_index)
-                previous = self._carry_clock.get(key,unit.entry_time)
-                years = max(0.,(when-pd.Timestamp(previous)).total_seconds())/(365.2425*86400)
-                cost = abs(unit.qty*mark*spec.point_value)*rate*years
-                unit.carry_cost += cost
-                cash -= cost
-                self._carry_clock[key] = when
-        return cash
-
-    def _apply_carry_costs(
-        self,
-        date: pd.Timestamp,
-        cash: float,
-        state: PortfolioState,
-    ) -> float:
-        for symbol, position in state.positions.items():
-            spec = self.specs[symbol]
-            row = self._row_at_event(symbol, date)
-            if row is None:
-                continue
-            price = float(row["close"])
-            notional = abs(position.total_qty * price * spec.point_value)
-            if spec.funding_rate_column and spec.funding_rate_column in row:
-                rate = float(row[spec.funding_rate_column])
-                if np.isfinite(rate):
-                    cash -= position.side * notional * rate
-                    for unit in position.units:
-                        unit.carry_cost += position.side * unit.qty * price * spec.point_value * rate
-            if (
-                position.side == SHORT
-                and spec.borrow_rate_column
-                and spec.borrow_rate_column in row
-            ):
-                rate = float(row[spec.borrow_rate_column])
-                if np.isfinite(rate):
-                    cash -= notional * rate
-                    for unit in position.units:
-                        unit.carry_cost += unit.qty * price * spec.point_value * rate
-        return cash
-
-    def _mark_equity(
-        self,
-        date: pd.Timestamp,
-        cash: float,
-        state: PortfolioState,
-    ) -> float:
-        equity = cash
-        for symbol, position in state.positions.items():
-            spec = self.specs[symbol]
-            try:
-                price = (self._known_prices[symbol] if self._event_active is not None
-                         else self.market_data.last_price_on_or_before(date, symbol, "close"))
-            except KeyError:
-                continue
-            if self.cash_model == "cash":
-                equity += position.market_value(price, spec.point_value)
-            else:
-                equity += position.unrealized_pnl(price, spec.point_value)
-        return float(equity)
-
-    def _terminal_unrealized_pnl(
-        self,
-        date: pd.Timestamp,
-        state: PortfolioState,
-    ) -> float:
-        total = 0.0
-        for symbol, position in state.positions.items():
-            spec = self.specs[symbol]
-            try:
-                price = (self._known_prices[symbol] if self._event_active is not None
-                         else self.market_data.last_price_on_or_before(date, symbol, "close"))
-            except KeyError:
-                continue
-            total += position.unrealized_pnl(price, spec.point_value)
-        return float(total)
 
     def _end_of_data_exit_orders(
         self,
@@ -1213,42 +911,3 @@ class TurtleBacktester:
                 )
             )
         return orders
-
-
-def _stable_intent_id(date: pd.Timestamp, order: Order) -> str:
-    """Create reproducible pending-intent identity from causal order facts."""
-
-    payload = {
-        "created_at": date.isoformat(), "symbol": order.symbol,
-        "action": order.action, "side": order.side, "qty": order.qty,
-        "reason": order.reason, "system": order.system,
-        "signal_price": order.signal_price, "n_at_signal": order.n_at_signal,
-        "stop_price": order.stop_price, "metadata": dict(order.metadata),
-    }
-    encoded = json.dumps(
-        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-        allow_nan=False, default=str,
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()[:32]
-
-
-def _fill_cash_cost(qty: float, price: float, spec: AssetSpec, *, price_slippage: bool) -> float:
-    """Cash charged on a fill. Price slippage stays in the fill price, not here."""
-
-    notional = abs(qty * price * spec.point_value)
-    bps = spec.cost_bps + spec.spread_bps
-    if not price_slippage:
-        bps += spec.slippage_bps
-    return notional * bps / 10000.0
-
-
-def _exit_type(reason: str) -> str:
-    if reason == "intraday_take_profit":
-        return "take_profit"
-    if "stop" in reason:
-        return "stop"
-    if "exit_" in reason:
-        return "trend_exit"
-    if reason == "end_of_test":
-        return "end_of_test"
-    return "other"
