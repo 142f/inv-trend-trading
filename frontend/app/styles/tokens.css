@@ -1,0 +1,45 @@
+/* 设计令牌单一真源：颜色 / 字体 / 间距 / 圆角 / 阴影 / 断点。
+   规则：页面与组件只引用变量；新增视觉变量必须同时补 dark 与 light 两套。 */
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* 字号 7 档 */
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 26px; --fs-3xl: 34px;
+  --lh-tight: 1.2; --lh-normal: 1.5;
+  /* 间距 7 档 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-pill: 999px;
+  --dur-fast: 120ms; --dur-base: 200ms; --dur-flash: 600ms;
+  --z-header: 100; --z-overlay: 900;
+  --table-max-h: 70vh;
+  /* 图表序列色（线条，非文本） */
+  --ma10: #4c8dff; --ma20: #f5a524; --ma60: #a855f7;
+}
+:root[data-theme="dark"] {
+  /* 4 级背景：canvas / surface / raised / hover */
+  --bg-canvas: #0b0e14; --bg-surface: #121722; --bg-raised: #182030; --bg-hover: #1f2938;
+  --border: #232c3d; --border-strong: #33405a;
+  --text-primary: #e8eef7; --text-secondary: #9aa8bd; --text-muted: #8f9db3;
+  /* 语义色五类：涨 / 跌 / 平 / 警示 / 主色（正文对比度 ≥ 4.5:1，含 hover 背景） */
+  --up: #f0626a; --down: #1fb060; --flat: #8b98a9; --warn: #f5a524; --accent: #6ea0ff;
+  --accent-solid: #1f5fe0; --accent-contrast: #ffffff;
+  --up-soft: rgba(240,98,106,.14); --down-soft: rgba(31,176,96,.14); --flat-soft: rgba(139,152,169,.14);
+  --warn-soft: rgba(245,165,36,.14); --accent-soft: rgba(110,160,255,.18);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.24);
+  --shadow-overlay: 0 12px 40px rgba(0,0,0,.5);
+  --chart-grid: rgba(128,140,160,.18); --chart-axis: #8f9db3; --chart-text: #9aa8bd; --chart-boll: #8b98a9;
+  --chart-gap: rgba(245,165,36,.16); --tooltip-bg: rgba(18,23,34,.94); --tooltip-text: #e8eef7;
+}
+:root[data-theme="light"] {
+  --bg-canvas: #f5f7fa; --bg-surface: #ffffff; --bg-raised: #ffffff; --bg-hover: #eef2f8;
+  --border: #e2e8f0; --border-strong: #cbd5e1;
+  --text-primary: #0f172a; --text-secondary: #4a5867; --text-muted: #5f6b7a;
+  --up: #c62f35; --down: #0b7a3b; --flat: #5f6b7a; --warn: #9a5b00; --accent: #1f5fe0;
+  --accent-solid: #1f5fe0; --accent-contrast: #ffffff;
+  --up-soft: rgba(198,47,53,.10); --down-soft: rgba(11,122,59,.10); --flat-soft: rgba(95,107,122,.12);
+  --warn-soft: rgba(154,91,0,.10); --accent-soft: rgba(31,95,224,.12);
+  --shadow-card: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.08);
+  --shadow-overlay: 0 12px 40px rgba(16,24,40,.16);
+  --chart-grid: rgba(15,23,42,.10); --chart-axis: #5f6b7a; --chart-text: #4a5867; --chart-boll: #5f6b7a;
+  --chart-gap: rgba(154,91,0,.14); --tooltip-bg: rgba(255,255,255,.96); --tooltip-text: #0f172a;
+}

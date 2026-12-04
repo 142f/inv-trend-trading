@@ -1,0 +1,29 @@
+/* 响应式断点：sm 480 / md 768 / lg 1024 / xl 1280（mobile-first，min-width 递增） */
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+/* 玻璃拟态 1/2：仅用于吸顶导航 */
+.app-header {
+  position: sticky; top: 0; z-index: var(--z-header);
+  display: flex; align-items: center; gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  backdrop-filter: blur(10px) saturate(140%);
+  border-bottom: 1px solid var(--border);
+}
+.app-header__brand { font-weight: 700; font-size: var(--fs-lg); letter-spacing: -.01em; white-space: nowrap; }
+.app-header__nav { display: flex; gap: var(--sp-1); overflow-x: auto; flex: 1; }
+.app-header__aside { display: flex; align-items: center; gap: var(--sp-2); }
+.page { padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-4); max-width: 1600px; width: 100%; margin: 0 auto; }
+.grid { display: grid; gap: var(--sp-3); }
+.grid--cards { grid-template-columns: minmax(0, 1fr); }
+.grid--split { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 480px) { .grid--cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 768px) {
+  .page { padding: var(--sp-4); }
+  .grid--cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .grid--cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grid--split { grid-template-columns: minmax(0,2fr) minmax(280px,1fr); }
+}
+@media (min-width: 1280px) { .grid--cards { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .app-header { flex-wrap: wrap; gap: var(--sp-2); } }
