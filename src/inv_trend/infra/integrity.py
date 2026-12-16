@@ -31,7 +31,7 @@ def json_bytes(payload: Any) -> bytes:
     return json.dumps(payload, ensure_ascii=False, indent=2, default=str).encode("utf-8")
 
 
-def canonical_json_bytes(payload: Any) -> bytes:
+def _canonical_json_bytes(payload: Any) -> bytes:
     """Serialize a value canonically for content-addressed identifiers."""
     return json.dumps(
         payload,
@@ -96,7 +96,7 @@ def sha256_file(path: str | Path, *, memoize: bool = True) -> str:
 
 
 def stable_hash(value: object) -> str:
-    return sha256_bytes(canonical_json_bytes(value))
+    return sha256_bytes(_canonical_json_bytes(value))
 
 
 def frame_hash(frame: pd.DataFrame, *, exclude_columns: Iterable[str] = ()) -> str:
@@ -110,7 +110,7 @@ def frame_hash(frame: pd.DataFrame, *, exclude_columns: Iterable[str] = ()) -> s
     selected = frame.loc[:, columns]
     digest = hashlib.sha256()
     digest.update(
-        canonical_json_bytes(
+        _canonical_json_bytes(
             {
                 "columns": [str(column) for column in selected.columns],
                 "dtypes": [str(dtype) for dtype in selected.dtypes],

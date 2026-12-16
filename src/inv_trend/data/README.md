@@ -50,8 +50,9 @@ HistoricalDataService                    # 用例编排
 核心策略代码不需要知道 Provider、Catalog 后端或文件路径；统一通过 `load_bars()` 读取已发布数据。
 
 新代码必须通过 `open_data_lake(root, backend="auto")` 打开数据仓库；`backend`
-仅允许 `auto`、`legacy`、`v3`。直接使用 `DataLake(root)` 暂时兼容，但隐式切换到
-v3 时会发出弃用警告。字段职责、模型投影和时间格式见
+仅允许 `auto`、`legacy`、`v3`。直接构造 `DataLake(root)` 已不再隐式切换后端：根目录
+存在 v3 authority 时会 fail-closed 抛出 `DataLineageError` 并提示改用 `open_data_lake`。
+字段职责、模型投影和时间格式见
 `docs/数据契约与字段映射_v1.md`。
 
 ## 3. 数据流

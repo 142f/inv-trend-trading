@@ -13,7 +13,7 @@ from typing import Any, Protocol
 from .paper_router import PaperOrder
 
 
-class OkxClientLike(Protocol):
+class _OkxClientLike(Protocol):
     def place_market_order(self, **kwargs: Any) -> dict[str, Any]: ...
 
     def positions(self, inst_type: str = "", inst_id: str = "") -> list[dict[str, Any]]: ...
@@ -26,7 +26,7 @@ class OkxBrokerAdapter:
 
     def __init__(
         self,
-        client: OkxClientLike,
+        client: _OkxClientLike,
         *,
         inst_ids: Mapping[str, str] | None = None,
         dry_run: bool = True,

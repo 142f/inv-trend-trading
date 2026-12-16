@@ -411,7 +411,7 @@ def compare_sources(primary: pd.DataFrame, secondary: pd.DataFrame) -> pd.DataFr
 
 
 def apply_equity_adjustments(frame: pd.DataFrame) -> pd.DataFrame:
-    """Deprecated reconstruction helper; prefer apply_provider_equity_adjustment.
+    """Deprecated reconstruction helper; prefer _apply_provider_equity_adjustment.
 
     It scales OHLC by the split factor only, then subtracts dividends from the
     adjusted close, so the four adjusted prices no longer share one basis.
@@ -430,7 +430,7 @@ def apply_equity_adjustments(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def apply_provider_equity_adjustment(
+def _apply_provider_equity_adjustment(
     frame: pd.DataFrame, instrument: InstrumentConfig,
 ) -> pd.DataFrame:
     """Scale OHLC by the provider adjusted-close factor, keeping raw columns.
@@ -471,7 +471,7 @@ def select_completed_bars(
     clean = normalized.clean
     incomplete_mask = ~clean["is_complete"].astype(bool)
     used = clean.loc[~incomplete_mask].copy() if completed_only else clean.copy()
-    used = apply_provider_equity_adjustment(used, instrument)
+    used = _apply_provider_equity_adjustment(used, instrument)
     finite = used[["open", "high", "low", "close"]].apply(pd.to_numeric, errors="coerce")
     bad_factor = ~pd.Series(
         pd.notna(finite).all(axis=1) & (finite.abs() != float("inf")).all(axis=1),

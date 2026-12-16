@@ -20,7 +20,7 @@ from inv_trend.core.signals import SignalEvent
 from inv_trend.data import HistoricalDataService, create_default_providers
 
 from ..asset_config import load_detector_asset_configs, select_detector_assets
-from ..daily_pipeline import DailyMarketScanService
+from .legacy_service import DailyMarketScanService
 from ..strategy_config import DailyChecksConfig, TrendDecisionConfig, load_resolved_run_config
 from .artifact_publication import ArtifactPublicationService
 from .data_update import DailyDataUpdateService

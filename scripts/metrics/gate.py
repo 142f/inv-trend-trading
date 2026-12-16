@@ -28,7 +28,7 @@ REPO = Path(__file__).resolve().parents[2]
 BASELINE = {
     "ruff_src": 182,          # 存量告警数：只允许持平或下降
     "import_time_cycles": 0,
-    "raw_cycles": 3,
+    "raw_cycles": 0,        # 2026-12-16：Q2 切断 daily_pipeline<->legacy_runtime_adapter 后锁定为 0
     "layering_violations": 4,
     "coverage_percent": 80.0,
 }

@@ -24,7 +24,7 @@ def _f(value: Any) -> float | None:
         return None
 
 
-def to_code(market: str, symbol: str) -> str:
+def _to_code(market: str, symbol: str) -> str:
     """Map an exchange symbol to the Tencent code used by both endpoints."""
 
     text = str(symbol).strip().upper()
@@ -35,7 +35,7 @@ def to_code(market: str, symbol: str) -> str:
     return "sz" + text
 
 
-def fetch_text(url: str, *, retries: int = 3, timeout: float = 12.0) -> str:
+def _fetch_text(url: str, *, retries: int = 3, timeout: float = 12.0) -> str:
     """GET with retries; bypasses a broken system proxy like the other sources."""
 
     last: Exception | None = None
@@ -58,7 +58,7 @@ def fetch_text(url: str, *, retries: int = 3, timeout: float = 12.0) -> str:
     raise RuntimeError(f"腾讯接口失败（{retries} 次）：{url} :: {last}")
 
 
-def parse_quote(text: str) -> dict[str, Any]:
+def _parse_quote(text: str) -> dict[str, Any]:
     """Parse v_sh600519="1~name~code~close~prev_close~open~..." into a row fragment."""
 
     if '="' not in text:
@@ -75,7 +75,7 @@ def parse_quote(text: str) -> dict[str, Any]:
     }
 
 
-def parse_kline(payload: dict[str, Any]) -> list[Bar]:
+def _parse_kline(payload: dict[str, Any]) -> list[Bar]:
     """Parse qfqday/day rows: [date, open, close, high, low, volume, ...]."""
 
     data = payload.get("data") or {}
@@ -96,9 +96,9 @@ def parse_kline(payload: dict[str, Any]) -> list[Bar]:
 
 
 def fetch_bars(market: str, symbol: str) -> list[Bar]:
-    payload = json.loads(fetch_text(KLINE_URL.format(code=to_code(market, symbol))))
-    return parse_kline(payload)
+    payload = json.loads(_fetch_text(KLINE_URL.format(code=_to_code(market, symbol))))
+    return _parse_kline(payload)
 
 
 def fetch_quote(market: str, symbol: str) -> dict[str, Any]:
-    return parse_quote(fetch_text(QUOTE_URL.format(code=to_code(market, symbol))))
+    return _parse_quote(_fetch_text(QUOTE_URL.format(code=_to_code(market, symbol))))

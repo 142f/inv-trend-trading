@@ -528,7 +528,7 @@ class TurtleScanner:
         if breakout_level is None or direction is Direction.NONE:
             distance = 0.0
         else:
-            distance = direction_sign(direction) * (trigger_price - breakout_level) / atr
+            distance = _direction_sign(direction) * (trigger_price - breakout_level) / atr
         vol_percentile = float(row.get("volatility_percentile", np.nan))
         if not np.isfinite(vol_percentile):
             vol_percentile = 0.5
@@ -638,7 +638,7 @@ class TurtleScanner:
         return "mixed"
 
 
-def direction_sign(direction: Direction) -> int:
+def _direction_sign(direction: Direction) -> int:
     if direction is Direction.LONG:
         return 1
     if direction is Direction.SHORT:

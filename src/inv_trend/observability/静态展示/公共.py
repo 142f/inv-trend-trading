@@ -326,7 +326,7 @@ TABS_CSS = """
 """
 
 
-def render_tabs(current: str) -> str:
+def _render_tabs(current: str) -> str:
     """Tab bar shared by the three market-overview pages (one click between views)."""
 
     items = []
@@ -363,7 +363,7 @@ def render_document(
     if data is not None:
         document = document.replace("%DATA%", embed_json(data))
     if tab_page and any(target == tab_page for target, _ in OVERVIEW_TABS):
-        nav = render_tabs(tab_page)
+        nav = _render_tabs(tab_page)
         document = document.replace("<style>", "<style>\n" + TABS_CSS, 1)
         anchor = document.find('<dl class="meta">')
         close = document.find("</dl>", anchor) if anchor >= 0 else -1

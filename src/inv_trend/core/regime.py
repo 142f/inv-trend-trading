@@ -455,7 +455,7 @@ class MarketThresholds:
 
 
 @dataclass(frozen=True)
-class MarketAssessment:
+class _MarketAssessment:
     """Market-level gate: one state, one direction, one cap for the book."""
 
     regime: str
@@ -487,7 +487,7 @@ def assess_market_regime(
     directions: Mapping[str, str] | None = None,
     breadth: Mapping[str, Any] | None = None,
     thresholds: MarketThresholds | None = None,
-) -> MarketAssessment:
+) -> _MarketAssessment:
     """Combine the index states into one gate.
 
     The weakest index wins (trend > weak > neutral > range > extreme): the gate
@@ -503,7 +503,7 @@ def assess_market_regime(
         # A missing index must not silently halve the book: report the gate as
         # degraded and leave the cap at 1.0 so the data gap stays visible
         # instead of being laundered into a smaller position.
-        return MarketAssessment(
+        return _MarketAssessment(
             regime=NEUTRAL,
             direction="none",
             allow_trend=True,
@@ -535,7 +535,7 @@ def assess_market_regime(
     if degraded:
         cap = min(cap, t.cap_weak)
         evidence.append("breadth_guard=degraded_sample")
-    return MarketAssessment(
+    return _MarketAssessment(
         regime=weakest,
         direction=direction,
         allow_trend=cap >= t.cap_trend,
