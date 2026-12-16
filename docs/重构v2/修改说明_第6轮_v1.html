@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>第 6 轮重构修改说明 · inv-trend-trading</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --panel: #fffdf8;
+    --ink: #1b1d1f;
+    --muted: #5d6470;
+    --rule: #ddd8cb;
+    --accent: #0b5c55;
+    --accent-2: #28518f;
+    --ok: #1c6b45;
+    --ok-bg: #e6f2ea;
+    --warn: #8a5a12;
+    --warn-bg: #f8efd8;
+    --del: #8d2b1f;
+    --del-bg: #f7e4e1;
+    --code-bg: #202327;
+    --code-ink: #f1efe8;
+    --shadow: 0 1px 0 rgba(0,0,0,.04), 0 10px 28px rgba(20,24,28,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417;
+      --panel: #1b1f24;
+      --ink: #ecebe6;
+      --muted: #a9b0ba;
+      --rule: #30363e;
+      --accent: #4fc3b6;
+      --accent-2: #8ab4f8;
+      --ok: #7bd3a2;
+      --ok-bg: #16301f;
+      --warn: #f0c36a;
+      --warn-bg: #33290f;
+      --del: #f0a49a;
+      --del-bg: #3a1c18;
+      --code-bg: #0d0f12;
+      --code-ink: #e8e6df;
+      --shadow: 0 1px 0 rgba(0,0,0,.3), 0 12px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.75 "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+  a { color: var(--accent-2); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .skip { position: absolute; left: -9999px; top: 8px; background: var(--panel); padding: 8px 14px; border-radius: 6px; z-index: 10; }
+  .skip:focus { left: 12px; }
+  header.hero { border-top: 5px solid var(--accent); padding: 34px 0 26px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--bg)), var(--bg)); }
+  .eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  h1 { margin: 0; font-size: clamp(26px, 4.2vw, 40px); line-height: 1.22; letter-spacing: -.01em; }
+  .lede { max-width: 860px; margin: 14px 0 0; color: var(--muted); font-size: 16px; }
+  dl.meta { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 22px 0 0; }
+  dl.meta div { display: flex; gap: 8px; align-items: baseline; }
+  dl.meta dt { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  dl.meta dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  nav.toc a { display: inline-block; padding: 5px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); color: var(--ink); text-decoration: none; font-size: 13px; }
+  nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+  main { padding-bottom: 56px; }
+  section { margin-top: 40px; }
+  h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; font-size: 22px; line-height: 1.3; }
+  h2 .idx { color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: .1em; }
+  h3 { margin: 24px 0 8px; font-size: 16.5px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 14px 0 6px; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .card .num { margin: 0; font-size: 28px; font-weight: 760; line-height: 1.15; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .card .lbl { margin: 4px 0 0; font-weight: 650; }
+  .card .hint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  pre.tree { margin: 12px 0 0; padding: 14px 16px; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; overflow-x: auto; font: 13px/1.65 Consolas, "Cascadia Mono", "SFMono-Regular", monospace; }
+  code { font-family: Consolas, "Cascadia Mono", "SFMono-Regular", monospace; font-size: .92em; }
+  p code, li code, td code { background: color-mix(in srgb, var(--accent) 9%, transparent); padding: 1px 5px; border-radius: 4px; word-break: break-word; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  caption { text-align: left; padding: 12px 16px 0; color: var(--muted); font-size: 13px; }
+  th, td { padding: 10px 14px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  thead th { background: color-mix(in srgb, var(--accent) 7%, var(--panel)); font-size: 12.5px; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.del { background: var(--del-bg); color: var(--del); }
+  .badge.info { background: color-mix(in srgb, var(--accent-2) 14%, transparent); color: var(--accent-2); }
+  .phases { display: grid; gap: 10px; }
+  .phase { display: grid; grid-template-columns: 110px minmax(120px, 220px) 1fr; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; }
+  .phase .name { font-weight: 700; }
+  .phase .score { display: flex; align-items: center; gap: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { display: inline-block; flex: 1 1 auto; height: 8px; min-width: 70px; border-radius: 999px; background: color-mix(in srgb, var(--rule) 70%, transparent); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: var(--v, 0%); border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .phase .why { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  .iter-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 22px 0 10px; }
+  .iter-title h3 { margin: 0; font-size: 17px; }
+  .note-list { margin: 8px 0 0; padding-left: 1.3em; }
+  .note-list li { margin: 7px 0; }
+  details { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+  summary { cursor: pointer; font-weight: 650; }
+  details ul { margin: 8px 0 2px; padding-left: 1.3em; }
+  footer { border-top: 1px solid var(--rule); padding: 22px 0 36px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 620px) {
+    .phase { grid-template-columns: 1fr; gap: 4px; }
+    .phase .why { grid-column: 1 / -1; }
+    dl.meta { gap: 6px 16px; }
+  }
+  @media print {
+    body { background: #fff; color: #000; }
+    header.hero { background: #fff; }
+    .panel, .card, .table-wrap, details { box-shadow: none; }
+    nav.toc, .skip { display: none; }
+    section { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">inv-trend-trading · 重构第 6 轮 · 修改说明</p>
+    <h1>一次性清理与同类型目录归并</h1>
+    <p class="lede">两轮完整迭代（Review → 定位 → 修正 → 推进）后的变更、验证与回退说明。业务逻辑、数值口径与看板渲染字节均未改动。</p>
+    <dl class="meta">
+      <div><dt>日期</dt><dd>2026-12-17</dd></div>
+      <div><dt>提交</dt><dd>71d8332</dd></div>
+      <div><dt>分支</dt><dd>main → origin/main</dd></div>
+      <div><dt>门禁</dt><dd>verify_all 5/5 PASS</dd></div>
+      <div><dt>整体评分</dt><dd>9.2 / 10</dd></div>
+    </dl>
+    <nav class="toc" aria-label="页内导航">
+      <a href="#overview">结论速览</a>
+      <a href="#iterations">两轮阶段评分</a>
+      <a href="#changes">修改明细</a>
+      <a href="#verify">验证结果</a>
+      <a href="#metrics">指标对比</a>
+      <a href="#notes">保留项与回退</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <section id="overview">
+    <h2><span class="idx">01</span>结论速览</h2>
+    <div class="cards">
+      <article class="card"><p class="num">9</p><p class="lbl">一次性/已弃用脚本删除</p><p class="hint">4 个性能测量 + 5 个度量工具</p></article>
+      <article class="card"><p class="num">2 → 14</p><p class="lbl">顶层包目录合并</p><p class="hint">execution、integrations 并入 adapters</p></article>
+      <article class="card"><p class="num">5</p><p class="lbl">契约 YAML 归一</p><p class="hint">docs/ 与 execution/ → config/contracts/</p></article>
+      <article class="card"><p class="num">192 / 192</p><p class="lbl">测试文件通过</p><p class="hint">2,305 passed / 1 skipped / 0 failed</p></article>
+      <article class="card"><p class="num">86.10%</p><p class="lbl">语句覆盖率</p><p class="hint">26,249 / 30,485</p></article>
+      <article class="card"><p class="num">5 / 5</p><p class="lbl">verify_all 门禁</p><p class="hint">gate · 渲染等价 · 文档一致 · 链接 · 回滚演练</p></article>
+    </div>
+    <p>本轮只做「删一次性、并同类型」：不改业务逻辑和数值口径；结构指标全部持平，包级依赖边由 41 条降为 39 条，顶层包目录由 16 个降为 14 个，根目录 <code>execution/</code> 消失。</p>
+    <pre class="tree" aria-label="目录变化示意">src/inv_trend/
+├── adapters/
+│   ├── execution/        ← 原 src/inv_trend/execution/（paper 路由、broker port、OKX 适配）
+│   └── integrations/     ← 原 src/inv_trend/integrations/（MT5/OKX 可选集成）
+├── ...（其余 12 个顶层包不变）
+config/
+└── contracts/            ← 5 个文档型契约 YAML（原 docs/ 2 个、execution/ 3 个）
+execution/                ← 已删除（README 职责并入 config/README.md）</pre>
+  </section>
+
+  <section id="iterations">
+    <h2><span class="idx">02</span>两轮迭代与阶段评分</h2>
+    <p class="muted">每轮严格按 Review → 定位 → 修正 → 推进 执行，阶段结束即评分；未跳步。</p>
+
+    <div class="iter-title"><h3>第 1 轮：一次性清理 + 适配器包归并</h3><span class="badge ok">完成</span></div>
+    <div class="phases">
+      <div class="phase">
+        <span class="name">Review</span>
+        <span class="score"><span>9.0</span><span class="bar" role="img" aria-label="9.0 分，满分 10"><i style="--v:90%"></i></span></span>
+        <span class="why">基线 verify_all 5 项 PASS；盘点出 15 个无引用脚本、metrics 工具与两个同类型顶层包。扣 1.0：旧 .coverage 数据的问题在修正后才暴露。</span>
+      </div>
+      <div class="phase">
+        <span class="name">定位</span>
+        <span class="score"><span>8.5</span><span class="bar" role="img" aria-label="8.5 分，满分 10"><i style="--v:85%"></i></span></span>
+        <span class="why">用引用扫描锁定 9 个一次性/已弃用脚本；确认 execution、integrations 可并入 adapters 且只需降 2 条包级边；6 个研究 + 5 个运维入口保留。扣 1.5。</span>
+      </div>
+      <div class="phase">
+        <span class="name">修正</span>
+        <span class="score"><span>9.0</span><span class="bar" role="img" aria-label="9.0 分，满分 10"><i style="--v:90%"></i></span></span>
+        <span class="why">7 个包文件 git mv 至 adapters/，同步导入、架构测试与契约文档；删除 9 个脚本；历史报告旧路径以白名单登记。扣 1.0。</span>
+      </div>
+      <div class="phase">
+        <span class="name">推进</span>
+        <span class="score"><span>9.0</span><span class="bar" role="img" aria-label="9.0 分，满分 10"><i style="--v:90%"></i></span></span>
+        <span class="why">定向 80 项通过；gate、doc_links、rollback_drill 通过；结构指标与基线一致。扣 1.0：全量覆盖率因旧数据失效推迟到收口重采。</span>
+      </div>
+    </div>
+
+    <div class="iter-title"><h3>第 2 轮：配置规格归并 + 残留清理</h3><span class="badge ok">完成</span></div>
+    <div class="phases">
+      <div class="phase">
+        <span class="name">Review</span>
+        <span class="score"><span>9.0</span><span class="bar" role="img" aria-label="9.0 分，满分 10"><i style="--v:90%"></i></span></span>
+        <span class="why">复核无旧导入残留；373 条文档路径 0 断链；发现根目录 execution/ 与 docs/ 契约 YAML 仍散放，.github/modernize 本地残留仍在。扣 1.0。</span>
+      </div>
+      <div class="phase">
+        <span class="name">定位</span>
+        <span class="score"><span>9.0</span><span class="bar" role="img" aria-label="9.0 分，满分 10"><i style="--v:90%"></i></span></span>
+        <span class="why">全仓检索 5 个契约名，现行引用仅 3 处，零运行时读取方；可安全迁入 config/contracts/ 并删除 execution/。扣 1.0（历史对比树保留）。</span>
+      </div>
+      <div class="phase">
+        <span class="name">修正</span>
+        <span class="score"><span>9.0</span><span class="bar" role="img" aria-label="9.0 分，满分 10"><i style="--v:90%"></i></span></span>
+        <span class="why">5 个 YAML 迁入 config/contracts/，execution/README 并入 config/README 后删除；6 处文档/注释与测试断言同步；根目录 execution/ 消失。扣 1.0。</span>
+      </div>
+      <div class="phase">
+        <span class="name">推进</span>
+        <span class="score"><span>9.5</span><span class="bar" role="img" aria-label="9.5 分，满分 10"><i style="--v:95%"></i></span></span>
+        <span class="why">全量矩阵 192/192、2,305 passed / 1 skipped；覆盖率 86.10%；gate 与 verify_all 5 项全 PASS；rollback_drill 一致。扣 0.5。</span>
+      </div>
+    </div>
+    <p><strong>整体评分：9.2 / 10。</strong>收益集中在目录收敛与噪声清理，未改变任何业务行为或数值口径。</p>
+  </section>
+
+  <section id="changes">
+    <h2><span class="idx">03</span>修改明细</h2>
+
+    <h3>3.1 删除的一次性/已弃用文件</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>9 个受版本控制的脚本；均可从 Git 历史恢复</caption>
+        <thead><tr><th scope="col">文件</th><th scope="col">类别</th><th scope="col">删除依据</th></tr></thead>
+        <tbody>
+          <tr><td><code>scripts/benchmark_daily_hot_paths.py</code></td><td><span class="badge info">性能测量</span></td><td>重构热路径微基准，历史结果已入报告；全仓无代码/测试引用</td></tr>
+          <tr><td><code>scripts/benchmark_refactor.py</code></td><td><span class="badge info">性能测量</span></td><td>重构性能审计脚本，一次性用途；无引用</td></tr>
+          <tr><td><code>scripts/benchmark_storage.py</code></td><td><span class="badge info">性能测量</span></td><td>catalog 连接成本基准，一次性用途；无引用</td></tr>
+          <tr><td><code>scripts/表格首屏测量_v1.py</code></td><td><span class="badge info">性能测量</span></td><td>决策面板表模式冷加载计时，一次性测量；无引用</td></tr>
+          <tr><td><code>scripts/metrics/collect_group_results.py</code></td><td><span class="badge info">度量工具</span></td><td>聚合 <code>.tmp/metrics/gc*.log</code> 的旧分组结果；全仓零引用</td></tr>
+          <tr><td><code>scripts/metrics/report_audit.py</code></td><td><span class="badge info">度量工具</span></td><td>默认读取仓库外 <code>D:\重构进度与待决事项_v20.md</code>；一次性对账</td></tr>
+          <tr><td><code>scripts/metrics/restore_drill.py</code></td><td><span class="badge info">度量工具</span></td><td>依赖已不存在的 11-21 归档；默认基线 c38f4bb 已不在重写后的历史中</td></tr>
+          <tr><td><code>scripts/metrics/workspace_snapshot.py</code></td><td><span class="badge info">度量工具</span></td><td>与 restore_drill 配套的本地快照工具；归档不入库、无消费者</td></tr>
+          <tr><td><code>scripts/metrics/test_matrix.py</code></td><td><span class="badge info">度量工具</span></td><td>已标记 DEPRECATED，由 test_matrix_parallel.py 取代</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>3.2 同类型包合并</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>两个自述为 adapter 的顶层包并入 adapters；包级依赖边 41 → 39</caption>
+        <thead><tr><th scope="col">原路径</th><th scope="col">新路径</th><th scope="col">文件数</th><th scope="col">依据</th></tr></thead>
+        <tbody>
+          <tr><td><code>src/inv_trend/execution/</code></td><td><code>src/inv_trend/adapters/execution/</code></td><td class="num">4</td><td>Execution adapters：paper 路由、broker port、OKX 适配</td></tr>
+          <tr><td><code>src/inv_trend/integrations/</code></td><td><code>src/inv_trend/adapters/integrations/</code></td><td class="num">3</td><td>Optional market and execution adapters：MT5/OKX 集成</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="note-list">
+      <li>导入更新：<code>scripts/paper执行_v1.py</code> 与 5 个测试文件。</li>
+      <li>架构契约：<code>DECLARED_PACKAGE_EDGES</code> 41 → 39（<code>execution→infra</code>、<code>integrations→adapters</code> 降为包内依赖）；规范包清单移除 <code>integrations</code>。</li>
+      <li>同步文档：<code>docs/模块依赖契约_v1.md</code>、<code>docs/目录结构与依赖契约_v2.md</code>、<code>src/README.md</code>、<code>scripts/README.md</code>、<code>docs/重构v2/脚本入口清单_v1.md</code>、<code>docs/重构v2/质量门禁_v1.md</code>。</li>
+    </ul>
+
+    <h3>3.3 配置规格归并</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>5 个文档型契约 YAML 统一迁入 config/contracts/；零运行时读取方</caption>
+        <thead><tr><th scope="col">原路径</th><th scope="col">新路径</th></tr></thead>
+        <tbody>
+          <tr><td><code>execution/calendars/四资产日历_v1.yaml</code></td><td><code>config/contracts/四资产日历_v1.yaml</code></td></tr>
+          <tr><td><code>execution/contracts/四资产历史规格_v1.yaml</code></td><td><code>config/contracts/四资产历史规格_v1.yaml</code></td></tr>
+          <tr><td><code>execution/costs/研究成本_v1.yaml</code></td><td><code>config/contracts/研究成本_v1.yaml</code></td></tr>
+          <tr><td><code>docs/参考指标契约_v1.yaml</code></td><td><code>config/contracts/参考指标契约_v1.yaml</code></td></tr>
+          <tr><td><code>docs/行业与指数检测范围_v1.yaml</code></td><td><code>config/contracts/行业与指数检测范围_v1.yaml</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="note-list">
+      <li>删除根目录 <code>execution/</code>；其 README 职责说明并入 <code>config/README.md</code>。</li>
+      <li>更新现行引用：<code>src/inv_trend/data/config/assets.yaml</code> 注释、<code>docs/目录结构与依赖契约_v2.md</code>、<code>docs/仓库目录治理_v1.md</code>、<code>docs/README.md</code>、<code>src/README.md</code>、<code>config/README.md</code>。</li>
+      <li><code>test_architecture_boundaries.py</code> 增加「5 个契约必须存在于 config/contracts/」断言，并保留「src 不得引用契约文件名」的运行时隔离检查。</li>
+    </ul>
+
+    <h3>3.4 工具与门禁调整</h3>
+    <ul class="note-list">
+      <li><code>scripts/metrics/verify_all.py</code> 移除已无依赖的 <code>--restore</code> 分支（回滚由 tag 版 rollback_drill 覆盖）。</li>
+      <li><code>scripts/metrics/doc_links.py</code> 为历史报告中的已删除脚本名登记白名单，历史报告原文不改写。</li>
+      <li><code>.gitignore</code> 将 <code>/artifacts/history/</code> 整体忽略（原两条白名单文件已不存在）。</li>
+      <li><code>docs/重构v2/质量门禁_v1.md</code> 的全量用例入口改为 <code>test_matrix_parallel.py</code>。</li>
+    </ul>
+  </section>
+
+  <section id="verify">
+    <h2><span class="idx">04</span>验证结果</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>2026-12-17 收口实测（提交 71d8332）</caption>
+        <thead><tr><th scope="col">检查</th><th scope="col">结果</th><th scope="col">状态</th></tr></thead>
+        <tbody>
+          <tr><td>全量逐文件矩阵（--workers 5 --fresh --coverage --timeout 900）</td><td>192/192 文件、bad=0、elapsed 494.7s；2,305 passed / 1 skipped / 0 failed（收集 2,306）</td><td><span class="badge ok">PASS</span></td></tr>
+          <tr><td>语句覆盖率</td><td>26,249 / 30,485 = <strong>86.10%</strong>（≥ 80%）</td><td><span class="badge ok">PASS</span></td></tr>
+          <tr><td>gate.py --coverage</td><td>ruff(src) 177 ≤ 182；import 时环 0；raw 环 0 ≤ 0；上行违规 2 ≤ 4；覆盖率 86.10% ≥ 80%</td><td><span class="badge ok">PASS</span></td></tr>
+          <tr><td>render_equivalence</td><td>desk / direction / snapshot / strategy / thermo 5 页字节数与基线一致</td><td><span class="badge ok">PASS</span></td></tr>
+          <tr><td>doc_consistency</td><td>报告数字与产物一致（覆盖率、用例数、模块数、LOC、U/R、死符号、端口清单、公开面清单）</td><td><span class="badge ok">PASS</span></td></tr>
+          <tr><td>doc_links</td><td>417 条路径引用，0 条无法解析（含本轮新报告）</td><td><span class="badge ok">PASS</span></td></tr>
+          <tr><td>rollback_drill</td><td>基线 tag refactor-baseline-20261216 复测：modules 348、cycles 0、layering 2、utilisation 0.7297、dead 75，与基线记录一致</td><td><span class="badge ok">PASS</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="metrics">
+    <h2><span class="idx">05</span>指标对比</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>第 5 轮 → 第 6 轮；结构指标全部持平，说明只移动不改行为</caption>
+        <thead><tr><th scope="col">指标</th><th scope="col" class="num">第 5 轮</th><th scope="col" class="num">第 6 轮</th><th scope="col">说明</th></tr></thead>
+        <tbody>
+          <tr><td>顶层包目录</td><td class="num">16</td><td class="num"><strong>14</strong></td><td>execution、integrations 并入 adapters</td></tr>
+          <tr><td>模块数</td><td class="num">349</td><td class="num"><strong>349</strong></td><td>只移动不改数量</td></tr>
+          <tr><td>源码行数</td><td class="num">62,542</td><td class="num"><strong>62,542</strong></td><td>无业务逻辑改动</td></tr>
+          <tr><td>import 时环 / raw 环</td><td class="num">0 / 0</td><td class="num"><strong>0 / 0</strong></td><td>不变</td></tr>
+          <tr><td>上行依赖违规</td><td class="num">2</td><td class="num"><strong>2</strong></td><td>包级边 41 → 39，均为已评审边</td></tr>
+          <tr><td>U_pkg / R_pkg</td><td class="num">73.61% / 37.61%</td><td class="num"><strong>73.61% / 37.61%</strong></td><td>不变</td></tr>
+          <tr><td>死代码符号</td><td class="num">66</td><td class="num"><strong>66</strong></td><td>不变</td></tr>
+          <tr><td>语句覆盖率</td><td class="num">86.10%</td><td class="num"><strong>86.10%</strong></td><td>26,248 → 26,249 / 30,485，覆盖率不变</td></tr>
+          <tr><td>用例（收集）</td><td class="num">2,306</td><td class="num"><strong>2,306</strong></td><td>未增删用例</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="notes">
+    <h2><span class="idx">06</span>保留项、注意点与回退</h2>
+    <div class="grid2">
+      <div class="panel">
+        <h3>保留不动的入口（11 个）</h3>
+        <p class="muted">有明确人工运行价值，不属于一次性重构产物。</p>
+        <details>
+          <summary>研究/审计入口（6 个）</summary>
+          <ul>
+            <li><code>scripts/EMA仓位五轮验证.py</code></li>
+            <li><code>scripts/EMA研究制品核验.py</code></li>
+            <li><code>scripts/EMA迭代执行复核.py</code></li>
+            <li><code>scripts/OKX标的发现_v1.py</code></li>
+            <li><code>scripts/永续策略重新审计.py</code></li>
+            <li><code>scripts/面板策略回测_v1.py</code></li>
+          </ul>
+        </details>
+        <details>
+          <summary>运维/核验入口（5 个）</summary>
+          <ul>
+            <li><code>scripts/paper执行_v1.py</code></li>
+            <li><code>scripts/刷新日流程_v1.py</code></li>
+            <li><code>scripts/回放制品核验_v2.py</code></li>
+            <li><code>scripts/环境核验_v2.py</code></li>
+            <li><code>scripts/protected_asset_manifest.py</code></li>
+          </ul>
+        </details>
+      </div>
+      <div class="panel">
+        <h3>未合并项与理由</h3>
+        <ul class="note-list">
+          <li><strong>tests/unit 与 tests/</strong>：约 120 个测试文件移动会波及大量历史报告与夹具相对路径，风险高收益低。</li>
+          <li><strong>docs/重构v2/</strong>：门禁脚本与历史证据按此定位，保持原目录。</li>
+          <li><strong>frontend/ 与 observability/静态展示/</strong>：零耦合的独立运行时（行情终端 vs 固定展示页）。</li>
+          <li><strong>data/ 与 processed_data/</strong>：前者权威数据根，后者阶段产物；同一数据只留一个权威位置。</li>
+          <li><strong>research/d1_suite/scripts/</strong>：研究子包自身的入口命名空间。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel" style="margin-top: 14px">
+      <h3>注意点</h3>
+      <ul class="note-list">
+        <li><span class="badge warn">路径变更</span> 未保留旧导入别名：仓外若引用 <code>inv_trend.execution.*</code> / <code>inv_trend.integrations.*</code>，需改为 <code>inv_trend.adapters.execution.*</code> / <code>inv_trend.adapters.integrations.*</code>；仓内引用已全部更新并验证。</li>
+        <li><span class="badge warn">路径变更</span> 根目录 <code>execution/</code> 已删除；原 3 个执行规格与 2 个文档契约都在 <code>config/contracts/</code>，仍为零代码引用规范（测试锁定）。</li>
+        <li><span class="badge warn">恢复方式</span> 被删的 9 个脚本可从 Git 历史找回（提交 <code>71d8332</code> 之前），或用 <code>git revert</code> 整批回退。</li>
+        <li><span class="badge info">历史引用</span> 历史报告中的旧路径/旧脚本名保持原样；<code>doc_links.py</code> 白名单以注释说明第 6 轮清理，不误报断链。</li>
+        <li><span class="badge info">本地残留</span> <code>.github/modernize/</code> 由宿主 VS Code 扩展在会话中重新生成，未跟踪且被嵌套 .gitignore 忽略，不影响仓库内容与门禁。</li>
+        <li><span class="badge info">度量产物</span> <code>artifacts/metrics/*</code> 不入库；本轮覆盖率（20261217）与架构快照（20261217）已重新生成。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <p>依据：业主指令「删除一次性代码和文件，继续合并文件夹目录结构（同类型合并）；整体迭代 2 次并分阶段评分」。</p>
+    <p>文字版报告：<a href="整体第6轮_报告_v1.md">整体第6轮_报告_v1.md</a> · 脚本清单：<a href="脚本入口清单_v1.md">脚本入口清单_v1.md</a> · 契约：<a href="../模块依赖契约_v1.md">模块依赖契约_v1.md</a></p>
+    <p>提交 <code>71d8332</code> · main 与 origin/main 同步 · 本页为自包含静态 HTML，无外部资源。</p>
+  </div>
+</footer>
+</body>
+</html>
