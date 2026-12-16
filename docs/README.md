@@ -10,7 +10,7 @@
 ## 谁读取
 
 `README.md`、`src/` 子包 README、测试与运维人员读取。规范中引用的入口必须在
-`src/`、`scripts/` 或 `config/`、`execution/` 里真实存在。
+`src/`、`scripts/` 或 `config/` 里真实存在。
 
 ## 什么可以删
 

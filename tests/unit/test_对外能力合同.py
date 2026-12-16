@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 
 from inv_trend.core.math_utils import macd
-from inv_trend.integrations.okx import OKXClient, OKXConfig
+from inv_trend.adapters.integrations.okx import OKXClient, OKXConfig
 from inv_trend.notifications.渠道 import NotificationChannel, WebhookNotifier
 
 

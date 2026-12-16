@@ -3,8 +3,7 @@
 Steps (each can be skipped):
   1. gate.py            — ruff 存量 / import 时环 / raw 环 / 分层违规（+覆盖率）
   2. render_equivalence — 真实载荷下 5 个看板页与基线快照逐字节比较
-  3. restore_drill      — 从归档还原工作树并冒烟（--restore 时执行）
-  4. test_matrix_parallel — 逐文件回归（4 进程、每文件独立短 basetemp，--matrix 时执行）
+  3. test_matrix_parallel — 逐文件回归（每文件独立短 basetemp，--matrix 时执行）
 
 Usage:
     python scripts/metrics/verify_all.py            # 快速：门禁 + 渲染等价
@@ -56,7 +55,6 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coverage", action="store_true", help="gate 同时校验覆盖率")
     parser.add_argument("--matrix", action="store_true", help="追加逐文件全量回归")
-    parser.add_argument("--restore", action="store_true", help="追加还原演练（从归档重建工作树并冒烟）")
     args = parser.parse_args()
 
     ensure_architecture_artifact()
@@ -91,8 +89,6 @@ def main() -> int:
     else:
         print("\n[skip] rollback_drill: 缺少架构基线 docs/重构v2/架构基线_20261216.json")
 
-    if args.restore:
-        results.append(("restore_drill", run("restore_drill.py")))
     if args.matrix:
         # 这两个用例需要本机 Chrome（playwright install chrome），缺浏览器时必然失败；
         # 渲染等价性由 render_equivalence 独立兜底，所以这里显式登记为环境跳过。

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from inv_trend.execution.paper_router import PaperOrder, PaperRouter
+from inv_trend.adapters.execution.paper_router import PaperOrder, PaperRouter
 
 
 def _router(tmp_path: Path, **kwargs) -> PaperRouter:
@@ -70,7 +70,7 @@ def test_order_validation() -> None:
 
 
 def test_intents_only_for_grade_a_with_positive_size() -> None:
-    from inv_trend.execution.paper_router import intents_from_rows
+    from inv_trend.adapters.execution.paper_router import intents_from_rows
 
     rows = [
         {"symbol": "AAA", "decision": {"rating": {"grade": "A", "direction": "long"}, "suggested_qty": {"long": 10, "short": 0}}},
@@ -85,7 +85,7 @@ def test_intents_only_for_grade_a_with_positive_size() -> None:
 
 
 def test_short_intent_is_a_sell() -> None:
-    from inv_trend.execution.paper_router import intents_from_rows
+    from inv_trend.adapters.execution.paper_router import intents_from_rows
 
     rows = [{"symbol": "EEE", "decision": {"rating": {"grade": "A", "direction": "short"}, "suggested_qty": {"long": 0, "short": 7}}}]
     intents = intents_from_rows(rows, as_of="2026-11-20")
@@ -96,7 +96,7 @@ def test_short_intent_is_a_sell() -> None:
 def test_plan_marks_stale_payload() -> None:
     from datetime import datetime, timezone
 
-    from inv_trend.execution.paper_router import plan_from_payload
+    from inv_trend.adapters.execution.paper_router import plan_from_payload
 
     plan = plan_from_payload(
         {"as_of": "2026-11-10", "rows": []},
@@ -110,7 +110,7 @@ def test_plan_marks_stale_payload() -> None:
 def test_plan_lists_intents_for_fresh_payload() -> None:
     from datetime import datetime, timezone
 
-    from inv_trend.execution.paper_router import plan_from_payload
+    from inv_trend.adapters.execution.paper_router import plan_from_payload
 
     plan = plan_from_payload(
         {

@@ -56,6 +56,23 @@ DEFAULT_ALLOW = {
     '覆盖率_v4_20261120.json',
     'test_matrix.json',
     'metrics.json',
+    # 2026-12-16 第 6 轮清理：一次性重构工具与性能测量脚本已删除，历史报告保留原名。
+    'scripts/metrics/report_audit.py',
+    'scripts/metrics/restore_drill.py',
+    'scripts/metrics/workspace_snapshot.py',
+    'scripts/metrics/test_matrix.py',
+    'report_audit.py',
+    'restore_drill.py',
+    'test_matrix.py',
+    'benchmark_daily_hot_paths.py',
+    'benchmark_refactor.py',
+    'benchmark_storage.py',
+    '表格首屏测量_v1.py',
+    'scripts/benchmark_daily_hot_paths.py',
+    'scripts/benchmark_refactor.py',
+    'scripts/benchmark_storage.py',
+    'scripts/表格首屏测量_v1.py',
+    'scripts/metrics/collect_group_results.py',
 }
 
 

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from inv_trend.execution.broker_port import BrokerPort, build_broker
-from inv_trend.execution.okx_broker import OkxBrokerAdapter
-from inv_trend.execution.paper_router import PaperOrder
+from inv_trend.adapters.execution.broker_port import BrokerPort, build_broker
+from inv_trend.adapters.execution.okx_broker import OkxBrokerAdapter
+from inv_trend.adapters.execution.paper_router import PaperOrder
 
 
 class _FakeClient:

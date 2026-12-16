@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from inv_trend.execution.broker_port import (
+from inv_trend.adapters.execution.broker_port import (
     BrokerPort,
     FailClosedBroker,
     PaperBrokerAdapter,
     build_broker,
 )
-from inv_trend.execution.paper_router import PaperOrder, PaperRouter
+from inv_trend.adapters.execution.paper_router import PaperOrder, PaperRouter
 
 
 def _adapter(tmp_path: Path) -> PaperBrokerAdapter:

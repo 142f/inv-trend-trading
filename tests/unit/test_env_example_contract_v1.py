@@ -22,7 +22,7 @@ def _parse_env(path: Path) -> dict[str, str]:
 def _okx_defaults() -> dict[str, int]:
     """Read OKXConfig field defaults without importing the SDK."""
 
-    tree = ast.parse((ROOT / "src" / "inv_trend" / "integrations" / "okx.py").read_text("utf-8"))
+    tree = ast.parse((ROOT / "src" / "inv_trend" / "adapters" / "integrations" / "okx.py").read_text("utf-8"))
     defaults: dict[str, int] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef) and node.name == "OKXConfig":
@@ -54,7 +54,7 @@ def test_env_example_leverage_matches_code_default() -> None:
 
 def test_copying_the_example_builds_a_valid_config() -> None:
     pytest.importorskip("okx.Account", reason="OKX SDK not installed in this environment")
-    from inv_trend.integrations.okx import OKXConfig
+    from inv_trend.adapters.integrations.okx import OKXConfig
 
     values = _parse_env(ROOT / ".env.example")
     config = OKXConfig(

@@ -3724,7 +3724,7 @@ instruments:
     license: Yahoo Finance terms
     revision_overlap_bars: 10
 
-  # ---- 行业板块与三大指数检测范围（docs/行业与指数检测范围_v1.yaml 契约）----
+  # ---- 行业板块与三大指数检测范围（config/contracts/行业与指数检测范围_v1.yaml 契约）----
   XLE:
     instrument_id: XLE.XNYS.ETF
     source_symbol: XLE

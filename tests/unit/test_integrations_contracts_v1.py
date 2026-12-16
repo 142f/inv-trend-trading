@@ -13,8 +13,8 @@ from decimal import Decimal
 
 import pytest
 
-from inv_trend.integrations import okx as okx_mod
-from inv_trend.integrations import mt5 as mt5_mod
+from inv_trend.adapters.integrations import okx as okx_mod
+from inv_trend.adapters.integrations import mt5 as mt5_mod
 
 
 # --------------------------------------------------------------------------- #

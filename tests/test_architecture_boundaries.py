@@ -223,7 +223,7 @@ def test_source_has_one_canonical_package_namespace() -> None:
     repository = Path(__file__).parents[1]
     source = repository / "src" / "inv_trend"
     assert {
-        "domain", "core", "data", "infra", "application", "adapters", "integrations",
+        "domain", "core", "data", "infra", "application", "adapters",
         "observability", "cli",
     } <= {
         path.name for path in source.iterdir() if path.is_dir()
@@ -251,13 +251,13 @@ def test_okx_order_port_is_declared_research_only_without_runtime_callers() -> N
     """
 
     source_root = Path(__file__).parents[1] / "src" / "inv_trend"
-    allowed = {source_root / "integrations" / "okx.py",
-               source_root / "integrations" / "__init__.py"}
+    allowed = {source_root / "adapters" / "integrations" / "okx.py",
+               source_root / "adapters" / "integrations" / "__init__.py"}
     callers = {
         source.relative_to(source_root).as_posix()
         for source in source_root.rglob("*.py")
         if source not in allowed
-        and "inv_trend.integrations.okx" in _imported_modules(source)
+        and "inv_trend.adapters.integrations.okx" in _imported_modules(source)
     }
     assert callers == set()
 
@@ -323,9 +323,6 @@ DECLARED_PACKAGE_EDGES: frozenset[tuple[str, str]] = frozenset({
     ("cli", "storage"),
     ("data", "core"),
     ("data", "infra"),
-    # paper 路由用 infra 的原子写入落账本；execution 不反向依赖 application
-    ("execution", "infra"),
-    ("integrations", "adapters"),
     ("monitoring", "adapters"),
     ("monitoring", "core"),
     ("monitoring", "data"),
@@ -407,7 +404,7 @@ def test_only_the_declared_package_cycles_remain() -> None:
 def test_document_contracts_are_not_runtime_dependencies() -> None:
     """Contract YAMLs outside ``src/`` are human-readable specs, not inputs.
 
-    These five files live under ``docs/`` and ``execution/`` and currently have
+    These five files live under ``config/contracts/`` and currently have
     no code reader.  Once runtime code starts opening one by path, it becomes a
     packaged configuration and must be reviewed as such (package-data,
     versioning, schema).  The test pins that deliberate boundary so a drift
@@ -421,6 +418,8 @@ def test_document_contracts_are_not_runtime_dependencies() -> None:
         "四资产历史规格_v1.yaml",
         "研究成本_v1.yaml",
     )
+    contracts_dir = repository / "config" / "contracts"
+    assert all((contracts_dir / name).is_file() for name in contracts)
     violations: list[tuple[str, str]] = []
     for source in (repository / "src").rglob("*.py"):
         tree = ast.parse(source.read_text(encoding="utf-8"))

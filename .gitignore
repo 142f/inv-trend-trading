@@ -74,10 +74,8 @@ outputs/*
 /artifacts/*.zip
 /artifacts/*.patch
 /artifacts/*.txt
-# 仅保留两条回滚材料（tests/unit/test_rollback_artifacts_v1.py 钉住）
-/artifacts/history/*
-!/artifacts/history/重构v2_基线工作树_20261120.patch
-!/artifacts/history/重构v2_基线快照_20261120.zip
+# 历史归档仅本地保留，不纳入版本库
+/artifacts/history/
 
 # 本地工具会话与临时草稿
 .workbuddy/
