@@ -304,3 +304,15 @@ __all__ = [
     "MarketDataPort",
     "NotificationPort",
 ]
+
+
+
+@runtime_checkable
+class BacktestMetricsPort(Protocol):
+    """Read persisted performance metrics for one strategy, or None when absent.
+
+    The strategy page must never compute returns from snapshot heuristics: it
+    renders what a real backtest run wrote, and says "not wired" otherwise.
+    """
+
+    def strategy_metrics(self, strategy_id: str = "default") -> Mapping[str, Any] | None: ...

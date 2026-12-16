@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from inv_trend.application.market_panels.组合风控 import DEFAULT_CAPS, allocate_portfolio
+from inv_trend.application.market_panels.决策推导 import _risk_reward
 from inv_trend.observability.静态展示.决策面板 import render_decision_desk
 
 
@@ -133,3 +134,12 @@ def test_decision_desk_renders_portfolio_and_tickets() -> None:
 def test_decision_desk_without_portfolio_renders_no_execution_block() -> None:
     html = render_decision_desk({"rows": [], "failed": [], "incomplete": [], "market": {}}, {})
     assert "组合执行预算" not in html
+
+def test_risk_reward_uses_structural_target_and_rejects_inverted_levels():
+    targets = {"long": 120.0, "short": 80.0}
+    assert _risk_reward(100.0, {"long": 90.0, "short": 110.0}, targets) == {"long": 2.0, "short": 2.0}
+    assert _risk_reward(100.0, {"long": 105.0, "short": 95.0}, targets) == {"long": None, "short": None}
+    assert _risk_reward(None, {"long": 90.0, "short": 110.0}, targets) == {"long": None, "short": None}
+    assert _risk_reward(100.0, {"long": 90.0, "short": 110.0}, {"long": None, "short": None}) == {
+        "long": None, "short": None,
+    }

@@ -331,10 +331,10 @@ def run(data, cfg, start, end, *, kind="ema", turtle_rules=None, schedule=None,
         ),
     )
     result = runner.run()
-    return summarize(result, start, end), result
+    return _summarize(result, start, end), result
 
 
-def summarize(result, start, end):
+def _summarize(result, start, end):
     dates = pd.date_range(utc(start), utc(end), freq="D")
     equity = result.equity_curve.groupby(level=0).last().reindex(dates).ffill().fillna(INITIAL)
     # End includes the terminal close at the exclusive next-day boundary.

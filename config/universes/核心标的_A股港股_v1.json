@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "note": "人工精选蓝筹观察池；仅代码清单，行情与名称全部来自数据源，不含任何人工编造的数值。",
+  "created_at": "2026-11-18",
+  "members": [
+    {
+      "market": "A",
+      "symbol": "600519",
+      "secid": "1.600519"
+    },
+    {
+      "market": "A",
+      "symbol": "601398",
+      "secid": "1.601398"
+    },
+    {
+      "market": "A",
+      "symbol": "600036",
+      "secid": "1.600036"
+    },
+    {
+      "market": "A",
+      "symbol": "601857",
+      "secid": "1.601857"
+    },
+    {
+      "market": "A",
+      "symbol": "600028",
+      "secid": "1.600028"
+    },
+    {
+      "market": "A",
+      "symbol": "601988",
+      "secid": "1.601988"
+    },
+    {
+      "market": "A",
+      "symbol": "600030",
+      "secid": "1.600030"
+    },
+    {
+      "market": "A",
+      "symbol": "600887",
+      "secid": "1.600887"
+    },
+    {
+      "market": "A",
+      "symbol": "600276",
+      "secid": "1.600276"
+    },
+    {
+      "market": "A",
+      "symbol": "601012",
+      "secid": "1.601012"
+    },
+    {
+      "market": "A",
+      "symbol": "600900",
+      "secid": "1.600900"
+    },
+    {
+      "market": "A",
+      "symbol": "601899",
+      "secid": "1.601899"
+    },
+    {
+      "market": "A",
+      "symbol": "601088",
+      "secid": "1.601088"
+    },
+    {
+      "market": "A",
+      "symbol": "600104",
+      "secid": "1.600104"
+    },
+    {
+      "market": "A",
+      "symbol": "000858",
+      "secid": "0.000858"
+    },
+    {
+      "market": "A",
+      "symbol": "000333",
+      "secid": "0.000333"
+    },
+    {
+      "market": "A",
+      "symbol": "002594",
+      "secid": "0.002594"
+    },
+    {
+      "market": "A",
+      "symbol": "300750",
+      "secid": "0.300750"
+    },
+    {
+      "market": "A",
+      "symbol": "002415",
+      "secid": "0.002415"
+    },
+    {
+      "market": "A",
+      "symbol": "000001",
+      "secid": "0.000001"
+    },
+    {
+      "market": "HK",
+      "symbol": "00700",
+      "secid": "116.00700"
+    },
+    {
+      "market": "HK",
+      "symbol": "09988",
+      "secid": "116.09988"
+    },
+    {
+      "market": "HK",
+      "symbol": "03690",
+      "secid": "116.03690"
+    },
+    {
+      "market": "HK",
+      "symbol": "00941",
+      "secid": "116.00941"
+    },
+    {
+      "market": "HK",
+      "symbol": "01398",
+      "secid": "116.01398"
+    },
+    {
+      "market": "HK",
+      "symbol": "00005",
+      "secid": "116.00005"
+    },
+    {
+      "market": "HK",
+      "symbol": "01810",
+      "secid": "116.01810"
+    },
+    {
+      "market": "HK",
+      "symbol": "02318",
+      "secid": "116.02318"
+    },
+    {
+      "market": "HK",
+      "symbol": "09618",
+      "secid": "116.09618"
+    },
+    {
+      "market": "HK",
+      "symbol": "00388",
+      "secid": "116.00388"
+    }
+  ],
+  "indices": [
+    {
+      "market": "A",
+      "symbol": "SH000001",
+      "name": "上证指数",
+      "secid": "1.000001"
+    },
+    {
+      "market": "A",
+      "symbol": "SZ399001",
+      "name": "深证成指",
+      "secid": "0.399001"
+    },
+    {
+      "market": "A",
+      "symbol": "SH000300",
+      "name": "沪深300",
+      "secid": "1.000300"
+    },
+    {
+      "market": "HK",
+      "symbol": "HSI",
+      "name": "恒生指数",
+      "secid": "100.HSI"
+    }
+  ],
+  "us_indices": [
+    {
+      "market": "US",
+      "symbol": "GSPC",
+      "name": "标普500",
+      "source_symbol": "^GSPC"
+    },
+    {
+      "market": "US",
+      "symbol": "IXIC",
+      "name": "纳斯达克综合",
+      "source_symbol": "^IXIC"
+    },
+    {
+      "market": "US",
+      "symbol": "DJI",
+      "name": "道琼斯工业",
+      "source_symbol": "^DJI"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ from inv_trend.storage.阶段运行_v1 import StageRepository
 from inv_trend.observability.研究评审_v1 import render_study
 
 
-def preflight(root: Path) -> dict:
+def _preflight(root: Path) -> dict:
     targets = ["tests/test_标准阶段_v1.py", "tests/test_时点存储_v1.py", "tests/test_architecture_boundaries.py"]
     if not all((root / p).is_file() for p in targets):
         raise FileNotFoundError("定向验收测试缺失；请在交付项目根目录运行，或指定 --project-root")
@@ -97,7 +97,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "study":
-            evidence = preflight(args.project_root.resolve())
+            evidence = _preflight(args.project_root.resolve())
             result = run_study(args.data, args.study_id, symbols=tuple(args.symbols),
                                dataset_version=args.dataset_version, window_limit=args.window_limit,
                                test_evidence=evidence)

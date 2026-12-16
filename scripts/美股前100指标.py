@@ -5,37 +5,60 @@ import argparse
 import hashlib
 import json
 import subprocess
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 
-from inv_trend.core.features import FeatureRequest, PreparedBars
-from inv_trend.data.calendar import latest_completed_us_bar, us_session_bounds
-from inv_trend.data.config import load_instruments
-from inv_trend.data.models import InstrumentConfig
-from inv_trend.data.processing import select_completed_bars
-from inv_trend.data.providers import YahooChartProvider
-from inv_trend.data.snapshot import resolve_snapshot_bars
+from inv_trend.adapters.multi_asset.backtest.metrics_reader import BacktestMetricsReader
 from inv_trend.application.market_panels import (
     aggregate_market,
     allocate_portfolio,
     append_history,
+    apply_market_cap,
+    classify_row_status,
     derive_symbol_decision,
 )
+from inv_trend.application.market_panels.决策推导 import REGIME_CONFIRM_BARS
 from inv_trend.application.strategy_config import load_resolved_run_config
-from inv_trend.observability.静态展示.快照看板 import render_snapshot_page as _page
-from inv_trend.observability.静态展示.方向总览 import render_direction_overview as _map_page
+from inv_trend.core.features import FeatureRequest, PreparedBars
+from inv_trend.core.regime import RegimeThresholds, assess_market_regime
+from inv_trend.data.calendar import latest_completed_us_bar, us_session_bounds
+from inv_trend.data.config import load_instruments
+from inv_trend.data.freshness import (
+    StaleDataError,
+    enforce_market_freshness,
+    market_freshness,
+)
+from inv_trend.data.fundamentals import load_artifact as _load_fundamentals
+from inv_trend.data.models import InstrumentConfig
+from inv_trend.data.processing import select_completed_bars
+from inv_trend.data.providers import YahooChartProvider
+from inv_trend.data.snapshot import resolve_snapshot_bars
 from inv_trend.observability.静态展示.决策面板 import render_decision_desk as _desk_page
 from inv_trend.observability.静态展示.市场温度面板 import render_market_thermometer as _thermo_page
+from inv_trend.observability.静态展示.快照看板 import render_snapshot_page as _page
+from inv_trend.observability.静态展示.方向总览 import render_direction_overview as _map_page
 from inv_trend.observability.静态展示.目录 import GENERATED_OUTPUT_NAMES
+from inv_trend.observability.静态展示.策略详情 import render_strategy_page as _strategy_page
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_HTML = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["snapshot_html"]
 OUT_MAP_HTML = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["direction_html"]
 OUT_DESK_HTML = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["decision_html"]
 OUT_THERMO_HTML = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["thermometer_html"]
+OUT_STRATEGY_HTML = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["strategy_html"]
 OUT_HISTORY = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["history_json"]
+# 历史表现取自持久化回测制品；没有制品时页面保持"未接入"文案，不估算收益。
+BACKTEST_ROOT = ROOT / "outputs" / "backtests"
+
+
+def _backtest_metrics() -> dict | None:
+    try:
+        return BacktestMetricsReader(BACKTEST_ROOT).strategy_metrics()
+    except (OSError, ValueError):
+        return None
 OUT_JSON = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["data_json"]
 OUT_RECEIPT = ROOT / "deliverables" / GENERATED_OUTPUT_NAMES["receipt_json"]
 CACHE_ROOT = ROOT / ".tmp" / "yahoo-us-top100"
@@ -321,6 +344,7 @@ def indicator_snapshot(symbol: str, prepared: pd.DataFrame, meta: dict, *, parti
         },
         "relative_volume": _num(relative_volume_value(row.get("volume"), row.get("volume_sma_20_lag_1"))),
         "bar_count": bar_count,
+        "first_bar": str(pd.Timestamp(prepared.index[0]).tz_convert("America/New_York").date()),
         "warmup_ok": warmup_ok,
         "partial": partial,
         "missing_fields": missing,
@@ -338,12 +362,17 @@ def _warm_number(value, period: int, warmup_ok: bool):
 def incomplete_entry(row: dict) -> dict | None:
     if row["warmup_ok"]:
         return None
-    return {
+    entry = {
         "symbol": row["symbol"],
         "bar_count": row["bar_count"],
         "missing_fields": row["missing_fields"],
         "reason": f"warmup<{MIN_BARS}",
     }
+    # Facts for the page: since when the symbol has bars, and how many are still missing.
+    if row.get("first_bar"):
+        entry["first_bar"] = row["first_bar"]
+        entry["short_by"] = max(0, MIN_BARS - int(row["bar_count"]))
+    return entry
 
 
 def build_receipt(
@@ -471,10 +500,14 @@ def compute_symbol(
     partial = (not completed_only) and bool(counts["partial_rows"])
     row = indicator_snapshot(instrument.symbol, prepared, meta, partial=partial)
     if decision_config:
+        capital = decision_config.get("fundamentals") or {}
+        entry = (capital.get("by_symbol") or {}).get(instrument.symbol)
         decision = derive_symbol_decision(
             features, prepared, decision_config["daily_checks"],
             session_anchor=features.index[-1], equity=decision_config["equity"],
             risk_pct=decision_config["risk_pct"], stop_n=decision_config["stop_n"],
+            fundamentals=entry,
+            fundamentals_generated_at=(capital.get("meta") or {}).get("generated_at"),
         )
         row["decision"] = decision
     return row, counts
@@ -487,6 +520,10 @@ def _parse_args(argv: list[str] | None):
     parser.add_argument("--as-of", default=None)
     parser.add_argument("--include-partial", action="store_true")
     parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--max-age-days", type=int, default=4,
+                        help="行级新鲜度预算；仅实时运行（不传 --as-of）会据此阻断出报告")
+    parser.add_argument("--allow-stale", action="store_true",
+                        help="显式允许过期数据出报告（回放/复盘用，会写入 freshness 标记）")
     parser.add_argument("--equity", type=float, default=None)
     parser.add_argument("--risk-pct", type=float, default=None)
     parser.add_argument("--proxy", default=None,
@@ -502,11 +539,14 @@ def _build_decision_config(args) -> dict:
     """Risk-budget assumptions shared by the decision desk and portfolio allocator."""
 
     resolved = load_resolved_run_config()
+    fundamentals = _load_fundamentals(ROOT / "artifacts" / "fundamentals" / "latest.json")
     return {
         "equity": float(args.equity if args.equity is not None else resolved.risk["initial_equity"]),
         "risk_pct": float(args.risk_pct if args.risk_pct is not None else 0.005),
         "stop_n": float(resolved.rules["stop_n"]),
         "daily_checks": resolved.daily_checks,
+        "fundamentals": fundamentals,
+        "max_age_days": int(getattr(args, "max_age_days", 4) or 4),
         # Canonical portfolio caps; the decision desk allocates the risk budget
         # against these instead of taking every trigger at full size.
         "caps": {
@@ -587,6 +627,52 @@ def _fetch_rows(context: dict, *, completed_only: bool, decision_config: dict, r
     }
 
 
+def _index_states(rows: list[dict]) -> dict[str, str]:
+    """Market-gate input: the confirmed state of each required index."""
+
+    states: dict[str, str] = {}
+    for row in rows:
+        if row.get("symbol") not in ("QQQ", "SPY"):
+            continue
+        regime = (row.get("decision") or {}).get("regime") or {}
+        if regime.get("regime"):
+            states[str(row["symbol"])] = str(regime["regime"])
+    return states
+
+
+def _index_directions(rows: list[dict]) -> dict[str, str]:
+    directions: dict[str, str] = {}
+    for row in rows:
+        if row.get("symbol") not in ("QQQ", "SPY"):
+            continue
+        regime = (row.get("decision") or {}).get("regime") or {}
+        if regime.get("direction"):
+            directions[str(row["symbol"])] = str(regime["direction"])
+    return directions
+
+
+def _strategy_params(decision_config: dict, page_meta: dict) -> dict:
+    thresholds = RegimeThresholds(confirm_bars=REGIME_CONFIRM_BARS)
+    return {
+        "regime_thresholds": asdict(thresholds),
+        "caps": dict(decision_config.get("caps") or {}),
+        "decision": {
+            "equity": decision_config.get("equity"),
+            "risk_pct": decision_config.get("risk_pct"),
+            "stop_n": decision_config.get("stop_n"),
+            "confirm_bars": REGIME_CONFIRM_BARS,
+        },
+        "config_hash": page_meta.get("config_hash"),
+        "content_hash": page_meta.get("content_hash"),
+        "market_gate_rules": [
+            ("任一指数 EXTREME_RISK", "全市场仓位系数归 0（硬拦截）"),
+            ("两指数取最弱状态", "个股系数不得高于该状态的档位"),
+            ("宽度 above_ema55_pct < 40 或样本降级", "趋势档降到弱趋势档（0.8）"),
+            ("缺少 QQQ/SPY 状态", "闸门降级：不缩放仓位，页面显式标注缺失"),
+        ],
+    }
+
+
 def _build_outputs(context: dict, fetched: dict, *, decision_config: dict, completed_only: bool) -> dict:
     """Pure assembly of payload, receipt hashes and page metadata."""
 
@@ -602,6 +688,8 @@ def _build_outputs(context: dict, fetched: dict, *, decision_config: dict, compl
     incomplete = [item for item in (incomplete_entry(row) for row in rows) if item]
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     as_of = pd.Timestamp(cutoff).tz_convert("America/New_York").date().isoformat()
+    freshness = market_freshness(rows, market="US",
+                                 max_age_days=int(decision_config.get("max_age_days", 4) or 4))
     data_health = {
         "rows": len(rows),
         "failed": len(failed),
@@ -611,6 +699,13 @@ def _build_outputs(context: dict, fetched: dict, *, decision_config: dict, compl
         "sources": sorted(set(sources)),
     }
     market = aggregate_market(rows, as_of=as_of, generated_at=generated_at, data_health=data_health)
+    gate = assess_market_regime(
+        _index_states(rows),
+        directions=_index_directions(rows),
+        breadth=market.get("breadth") or {},
+    )
+    market["market_gate"] = gate.to_dict()
+    rows = apply_market_cap(rows, gate)
     portfolio = allocate_portfolio(
         rows,
         equity=decision_config["equity"],
@@ -618,6 +713,9 @@ def _build_outputs(context: dict, fetched: dict, *, decision_config: dict, compl
         stop_n=decision_config["stop_n"],
         caps=decision_config.get("caps") or None,
     )
+    status_by_symbol = classify_row_status(rows, portfolio)
+    for row in rows:
+        row["status_kind"] = status_by_symbol.get(str(row.get("symbol")), "no_data")
     payload = {
         "as_of": as_of,
         "data_cutoff": cutoff.isoformat().replace("+00:00", "Z"),
@@ -632,6 +730,12 @@ def _build_outputs(context: dict, fetched: dict, *, decision_config: dict, compl
         "incomplete": incomplete,
         "market": market,
         "portfolio": portfolio,
+        "freshness": freshness,
+        "fundamentals": {
+            "available": bool((decision_config.get("fundamentals") or {}).get("available")),
+            "meta": (decision_config.get("fundamentals") or {}).get("meta") or {},
+            "freshness": (decision_config.get("fundamentals") or {}).get("freshness") or {},
+        },
     }
     content_hash = _content_hash(rows)
     bar_count = {
@@ -690,6 +794,38 @@ def _build_outputs(context: dict, fetched: dict, *, decision_config: dict, compl
     }
 
 
+TRAFI_SNAPSHOT = ROOT / "artifacts" / "okx_trafi" / "latest.json"
+
+
+def _spot_map(rows: list[dict]) -> dict:
+    """现货列取值：美股快照里的复权收盘，只给有对应现货的代码。"""
+
+    spot = {}
+    for row in rows:
+        symbol = str(row.get("symbol") or "")
+        if not symbol:
+            continue
+        spot[symbol] = {
+            "adjusted_close": row.get("adjusted_close"),
+            "close": row.get("close"),
+            "as_of": row.get("as_of"),
+        }
+    return spot
+
+
+def _derivatives_snapshot() -> tuple[dict | None, str | None]:
+    """读 OKX Trafi 本地快照；没有就如实返回 None，由页面写缺口说明。"""
+
+    if not TRAFI_SNAPSHOT.is_file():
+        return None, ("未拉取本地快照 artifacts/okx_trafi/latest.json：先运行 "
+                      "scripts/OKX_Trafi同步_v1.py，接口未返回时不填模拟数据")
+    try:
+        snapshot = json.loads(TRAFI_SNAPSHOT.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, "本地快照不可读：" + str(exc)
+    return (snapshot if isinstance(snapshot, dict) else None), None
+
+
 def _write_outputs(outputs: dict, *, completed_only: bool, partial_mode: bool):
     """Write the seven generated files, then append the temperature history."""
 
@@ -700,7 +836,12 @@ def _write_outputs(outputs: dict, *, completed_only: bool, partial_mode: bool):
     decision_config = outputs["decision_config"]
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     OUT_RECEIPT.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
-    OUT_HTML.write_text(_page(payload, page_meta), encoding="utf-8")
+    derivatives, derivatives_note = _derivatives_snapshot()
+    OUT_HTML.write_text(
+        _page(payload, page_meta, derivatives=derivatives, spot=_spot_map(payload["rows"]),
+              derivatives_note=derivatives_note),
+        encoding="utf-8",
+    )
     OUT_MAP_HTML.write_text(_map_page(payload, page_meta), encoding="utf-8")
     OUT_DESK_HTML.write_text(_desk_page(payload, {**page_meta,
         "equity": decision_config["equity"],
@@ -714,6 +855,15 @@ def _write_outputs(outputs: dict, *, completed_only: bool, partial_mode: bool):
             OUT_HISTORY, {key: market[key] for key in HISTORY_FIELDS}
         )
     OUT_THERMO_HTML.write_text(_thermo_page(payload, page_meta, _history_records()), encoding="utf-8")
+    OUT_STRATEGY_HTML.write_text(
+        _strategy_page(
+            payload,
+            page_meta,
+            _strategy_params(decision_config, page_meta),
+            backtest_metrics=_backtest_metrics(),
+        ),
+        encoding="utf-8",
+    )
     return history_summary
 
 
@@ -735,6 +885,8 @@ def _build_summary(outputs: dict, *, completed_only: bool, history_summary) -> d
         "completed_only": completed_only,
         "price_basis": PRICE_BASIS,
         "data_cutoff": payload["data_cutoff"],
+        "freshness": {key: payload["freshness"].get(key) for key in
+                      ("fresh", "age_days", "max_age_days", "stale_count", "reason")},
         "last_bar": max((row["as_of"] for row in rows), default=None),
         "relative_volume_median": _median([row["relative_volume"] for row in rows]),
         "content_hash": outputs["content_hash"],
@@ -767,6 +919,15 @@ def main(argv: list[str] | None = None) -> dict:
     outputs = _build_outputs(
         context, fetched, decision_config=decision_config, completed_only=completed_only,
     )
+    freshness = outputs["payload"].get("freshness") or {}
+    try:
+        enforce_market_freshness(
+            freshness, allow_stale=bool(args.allow_stale), replay=args.as_of is not None
+        )
+    except StaleDataError as error:
+        raise SystemExit(
+            "数据不新鲜，已拒绝生成报告：" + str(error) + "；复盘请显式传 --allow-stale"
+        ) from error
     history_summary = _write_outputs(
         outputs, completed_only=completed_only, partial_mode=context["window"]["partial_mode"],
     )

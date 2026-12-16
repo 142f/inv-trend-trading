@@ -53,7 +53,7 @@ def verify_catalog(lake) -> dict[str, object]:
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
         bucket = {"raw": [], "normalized": [], "quality": [], "curated": []}
         for raw_path in manifest.get("file_paths", []):
-            candidate = resolve_lake_path(lake, raw_path)
+            candidate = _resolve_lake_path(lake, raw_path)
             portable = raw_path.replace("\\", "/")
             if portable.startswith("raw/") or "/raw/" in portable:
                 bucket["raw"].append((raw_path, candidate))
@@ -86,7 +86,7 @@ def verify_catalog(lake) -> dict[str, object]:
                 )
         bad = []
         for raw_path in manifest.get("file_paths", []):
-            candidate = resolve_lake_path(lake, raw_path)
+            candidate = _resolve_lake_path(lake, raw_path)
             if candidate.exists() and sha256_file(candidate) != manifest["file_hashes"].get(
                 raw_path
             ):
@@ -98,14 +98,14 @@ def verify_catalog(lake) -> dict[str, object]:
             continue
         # A record is valid only when every declared artifact exists and hashes match.
         all_declared_exist = all(
-            resolve_lake_path(lake, p).exists() for p in manifest.get("file_paths", [])
+            _resolve_lake_path(lake, p).exists() for p in manifest.get("file_paths", [])
         )
         if all_declared_exist:
             result["valid_dataset_records"] += 1
     for pointer in (lake.root / "curated").glob("symbol=*/timeframe=*/*.json"):
         payload = json.loads(pointer.read_text(encoding="utf-8"))
         raw_target = str(payload.get("path", ""))
-        target = resolve_lake_path(lake, raw_target)
+        target = _resolve_lake_path(lake, raw_target)
         if not target.exists():
             result["dangling_current_records"].append(
                 {
@@ -155,7 +155,7 @@ def verify_catalog(lake) -> dict[str, object]:
                 continue
             dataset_manifest_ref = pointer.get("dataset_manifest_path")
             dataset_manifest_path = (
-                resolve_lake_path(lake, str(dataset_manifest_ref))
+                _resolve_lake_path(lake, str(dataset_manifest_ref))
                 if dataset_manifest_ref
                 else lake.root / "dataset_manifests" / f"{pointer.get('version')}.json"
             )
@@ -170,8 +170,8 @@ def verify_catalog(lake) -> dict[str, object]:
                 )
                 continue
             dataset_manifest = json.loads(dataset_manifest_path.read_text(encoding="utf-8"))
-            curated = resolve_lake_path(lake, str(dataset_manifest.get("curated_path", "")))
-            quality = resolve_lake_path(lake, str(dataset_manifest.get("quality_report_path", "")))
+            curated = _resolve_lake_path(lake, str(dataset_manifest.get("curated_path", "")))
+            quality = _resolve_lake_path(lake, str(dataset_manifest.get("quality_report_path", "")))
             dataset_ok = bool(
                 dataset_manifest.get("dataset_version") == pointer.get("version")
                 and dataset_manifest.get("publication_run_id") == pointer.get("run_id")
@@ -203,7 +203,7 @@ def verify_catalog(lake) -> dict[str, object]:
     return result
 
 
-def resolve_lake_path(lake, raw_path: str) -> Path:
+def _resolve_lake_path(lake, raw_path: str) -> Path:
     """Resolve a manifest/pointer path against the data root (portable paths).
 
     Accepts root-relative paths (``curated/...``), project-relative legacy

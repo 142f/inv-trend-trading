@@ -22,6 +22,8 @@ from .执行记录 import RuntimeLedger
 from .健康 import HealthRecorder
 from .扫描器 import CodeVersion
 
+__all__ = ["SupervisionPolicy"]
+
 
 @dataclass(frozen=True)
 class SupervisionPolicy:
@@ -170,7 +172,7 @@ class ProcessSupervisor:
                 'WHERE run_id=? AND finished_at IS NULL',(pd.Timestamp(self.clock()).isoformat(),reason,run_id))
 
     def _observe(self, code, severity='INFO', **details):
-        from .模型 import EventKind
+        from inv_trend.core.监控模型_v1 import EventKind
         notification = self.notification_channel_id is not None
         return self.health.observe('supervisor',self.scope if notification else 'main',code,
             now=self.clock(),severity=severity,details=details,stable_details=True,

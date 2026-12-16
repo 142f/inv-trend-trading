@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-11-17",
+  "generated_at": "2026-11-17T16:00:00+00:00",
+  "markets": {
+    "A": {
+      "as_of": "2026-11-17",
+      "expected_trading_day": "2026-11-17",
+      "source": "eastmoney",
+      "rows": 1,
+      "timezone": "Asia/Shanghai",
+      "calendar": "native",
+      "missing_fields": [],
+      "adjust": "qfq"
+    },
+    "US": {
+      "as_of": "2026-11-16",
+      "expected_trading_day": "2026-11-16",
+      "source": "yahoo",
+      "rows": 1,
+      "timezone": "America/New_York",
+      "calendar": "native",
+      "missing_fields": [
+        "industry"
+      ],
+      "adjust": "adjclose"
+    }
+  },
+  "sources": [
+    {
+      "id": "yahoo",
+      "name": "Yahoo Finance"
+    },
+    {
+      "id": "eastmoney",
+      "name": "东方财富"
+    }
+  ],
+  "universe_count": 2,
+  "excluded_bars": [],
+  "notes": [
+    "fixture"
+  ]
+}

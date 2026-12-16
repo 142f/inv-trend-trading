@@ -3,18 +3,38 @@
 from __future__ import annotations
 
 from .公共 import BASE_META_KEYS, render_document, render_meta
+from .衍生品分区 import render_derivatives_partition
 
 
-def render_snapshot_page(payload: dict, meta: dict | None = None) -> str:
-    """Assemble the snapshot from the shared base plus its own indicator table."""
+def render_snapshot_page(
+    payload: dict,
+    meta: dict | None = None,
+    *,
+    derivatives: dict | None = None,
+    spot: dict | None = None,
+    derivatives_note: str | None = None,
+) -> str:
+    """Assemble the snapshot board: 美股 partition first, then 加密 / 衍生品.
+
+    The derivatives partition is part of the same page but keeps its own fields;
+    contract prices are never written into the US (spot) indicator table.
+    """
 
     banner = (
         '<p class="banner show" id="banner">盘中快照</p>' if payload.get("partial") else ""
     )
+    partition = render_derivatives_partition(
+        derivatives, spot=spot, meta_note=derivatives_note
+    )
     return render_document(
         _TEMPLATE,
         data=payload,
-        placeholders={"%META%": render_meta(meta, BASE_META_KEYS), "%BANNER%": banner},
+        placeholders={
+            "%META%": render_meta(meta, BASE_META_KEYS),
+            "%BANNER%": banner,
+            "%DERIVS%": partition,
+        },
+        tab_page="美股前100指标看板.html",
     )
 
 
@@ -45,6 +65,7 @@ _TEMPLATE = """<!DOCTYPE html>
   <dl class="meta">%META%</dl>
   <p class="lede" id="lede"></p>
   <p class="legend"><span><i class="swatch long"></i>多</span><span><i class="swatch short"></i>空</span><span><i class="swatch mix"></i>混 / 平</span><span>色块只作辅助，状态以文字为准</span></p>
+  <section class="zone" id="zone-us"><h2>美股</h2></section>
   <div class="bar">
     <div class="controls">
       <input id="q" placeholder="搜索代码（前缀）" aria-label="搜索代码">
@@ -66,6 +87,7 @@ _TEMPLATE = """<!DOCTYPE html>
     <tbody id="body"><tr class="empty-row"><td colspan="12"><div class="empty" role="status">正在整理表格…</div></td></tr></tbody>
   </table>
   </div>
+  %DERIVS%
   <h2>指标不完整</h2>
   <ul id="incomplete" class="note"></ul>
   <h2>没有算出指标</h2>
@@ -163,7 +185,7 @@ bindActivate(document, "th[data-k]", th => {
   render();
 });
 renderList(document.getElementById("fails"), DATA.failed, item => "<li>" + item.symbol + "（" + item.funds + "）：" + item.error + "</li>");
-renderList(document.getElementById("incomplete"), DATA.incomplete || [], item => "<li>" + item.symbol + "：" + item.bar_count + " 根，" + item.reason + "，预热不足</li>");
+renderList(document.getElementById("incomplete"), DATA.incomplete || [], item => "<li>" + item.symbol + "：" + item.bar_count + " 根" + (item.first_bar ? "（自 " + item.first_bar + "，还差 " + item.short_by + " 根）" : "") + "，" + item.reason + "，预热不足</li>");
 onResize(() => { const row = DATA.rows.find(item => item.symbol === state.open); if (row) paint(row); });
 function syncControls(){
   document.getElementById("q").value = state.q;

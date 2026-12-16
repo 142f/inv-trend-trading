@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from inv_trend.observability.脱敏 import redact
+from inv_trend.infra.脱敏 import redact
 
 
 @dataclass(frozen=True)

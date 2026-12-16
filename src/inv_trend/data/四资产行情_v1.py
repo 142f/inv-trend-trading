@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from inv_trend.core.四资产合同_v1 import ASSUMPTION, CORE
-from inv_trend.storage.结构化存储_v3 import UnifiedStore, canonical, digest
+from inv_trend.infra.结构化存储_v3 import UnifiedStore, canonical, digest
 
 
 def quality_checks(frame, *, expected_version, expected_index=None, previous_hash=None,

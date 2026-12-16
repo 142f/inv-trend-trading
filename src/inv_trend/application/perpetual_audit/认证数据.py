@@ -13,6 +13,8 @@ import pandas as pd
 from inv_trend.core.永续风控 import InstrumentSpec, PositionTier, specification_at
 from inv_trend.data.永续历史 import inspect_frame
 
+__all__ = ["CertifiedInputs"]
+
 
 @dataclass
 class CertifiedInputs:

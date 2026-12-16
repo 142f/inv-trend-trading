@@ -1,0 +1,82 @@
+schema_version: "1"
+# 行业板块与三大指数检测范围契约（v1，草案）
+# 约束：与个股共用同一数据口径（D1、UTC 时间戳、provider_adjusted_close、regular session）
+#      与同一信号/评分/回测/可视化链路；差异项必须在此显式声明。
+as_of: "2026-11-13"
+scope_id: us_sector_and_index_v1
+# Round 2: 已在 src/inv_trend/data/config/assets.yaml 落地（15 个 instrument 带 role）
+status: applied
+reuse_policy:
+  engine: "core.strategy.daily.strategy_checks + turtle channels（与个股完全一致）"
+  rating_weights: {turtle: 2.0, sma: 2.0, ema: 1.0, macd: 3.0}
+  quality_bonus: {adx_dmi_confirmed: 1.0, atr_normal: 1.0, relative_volume_confirmed: 1.0}
+  grade_thresholds: {a_min_score: 6.0, b_min_score: 4.0, a_min_families: 3, b_min_families: 2}
+  backtest: "adapters.multi_asset.backtest（next-bar open 成交，signal_delay_bars 记录）"
+  visualization: "observability/静态展示 + market_panels（同一面板基座）"
+
+# 指数口径声明：项目现用 QQQ 跟踪的是纳斯达克 100（NDX），不是纳斯达克综合指数（IXIC）。
+# 本契约规定：三大指数一律以 ETF 作为可检测载体（有成交量、可交易、可回测）；
+# 现金指数（^DJI/^GSPC/^IXIC）只作为参考收益序列，禁止进入信号与资格校验。
+index_basis:
+  dow_jones_industrial_average: {proxy: DIA, official_close: "^DJI", divergence_note: "DIA 为价格加权指数的份额化代理，存在跟踪误差与费用拖累"}
+  sp500: {proxy: SPY, official_close: "^GSPC", divergence_note: "SPY 含分红再投资口径差异，长期收益略高于指数点位"}
+  nasdaq: {proxy: ONEQ, official_close: "^IXIC", divergence_note: "ONEQ 跟踪纳斯达克综合指数；现有 QQQ 为 NDX（100 只），二者不可混用"}
+  nasdaq_100_existing: {proxy: QQQ, official_close: "^NDX", divergence_note: "保留现有标的，但所有输出必须标注 NDX，不得称为纳斯达克综合指数"}
+
+instruments:
+  # ---- GICS 11 大行业（SPDR Select Sector ETF，全部 XNYS、USD、regular session）----
+  - {symbol: XLE,  name: "Energy Select Sector SPDR",              gics_code: "10", gics_sector: "Energy",                 role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLB,  name: "Materials Select Sector SPDR",           gics_code: "15", gics_sector: "Materials",              role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLI,  name: "Industrial Select Sector SPDR",          gics_code: "20", gics_sector: "Industrials",            role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLY,  name: "Consumer Discretionary Select Sector SPDR", gics_code: "25", gics_sector: "Consumer Discretionary", role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLP,  name: "Consumer Staples Select Sector SPDR",    gics_code: "30", gics_sector: "Consumer Staples",       role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLV,  name: "Health Care Select Sector SPDR",         gics_code: "35", gics_sector: "Health Care",            role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLF,  name: "Financial Select Sector SPDR",           gics_code: "40", gics_sector: "Financials",             role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLK,  name: "Technology Select Sector SPDR",          gics_code: "45", gics_sector: "Information Technology", role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLC,  name: "Communication Services Select Sector SPDR", gics_code: "50", gics_sector: "Communication Services", role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLU,  name: "Utilities Select Sector SPDR",           gics_code: "55", gics_sector: "Utilities",              role: sector, correlation_group: us_sector, lot: etf}
+  - {symbol: XLRE, name: "Real Estate Select Sector SPDR",         gics_code: "60", gics_sector: "Real Estate",            role: sector, correlation_group: us_sector, lot: etf}
+  # ---- 三大指数（ETF 载体）----
+  - {symbol: DIA,  name: "SPDR Dow Jones Industrial Average ETF",  gics_code: null, gics_sector: null, role: index, benchmark_role: dow_jones, correlation_group: us_index, lot: etf}
+  - {symbol: SPY,  name: "SPDR S&P 500 ETF Trust",                 gics_code: null, gics_sector: null, role: index, benchmark_role: sp500,     correlation_group: us_index, lot: etf}
+  - {symbol: ONEQ, name: "Fidelity NASDAQ Composite Index ETF",    gics_code: null, gics_sector: null, role: index, benchmark_role: nasdaq_composite, correlation_group: us_index, lot: etf}
+  - {symbol: QQQ,  name: "Invesco QQQ Trust (NDX, 既有标的)",      gics_code: null, gics_sector: null, role: index_secondary, benchmark_role: nasdaq_100, correlation_group: us_index, lot: etf}
+
+data_contract:
+  timeframe: D1
+  timestamp: "UTC 存储；session_timezone=America/New_York；bar_end 由 canonical_bar_ends 判定"
+  adjustment: provider_adjusted_close
+  primary_source: yahoo_chart
+  fallback_sources: [alpha_vantage]
+  # 仅登记已实现的供应商；stooq 适配器尚未落地，不作为契约承诺。
+  cross_validation_sources: [alpha_vantage]
+  earliest_valid_date: {XLE: "1998-12-22", XLB: "1998-12-22", XLI: "1998-12-22", XLY: "1998-12-22", XLP: "1998-12-22", XLV: "1998-12-22", XLF: "1998-12-22", XLK: "1998-12-22", XLC: "2018-06-19", XLU: "1998-12-22", XLRE: "2015-10-08", DIA: "1998-01-20", SPY: "1993-01-29", ONEQ: "2003-09-26", QQQ: "1999-03-10"}
+  # 勘误(v2)：最长预热来自 MACD 在 D7 聚合上的 slow+signal-1=34 根 D7 ≈ 238 根 D1，
+  # 叠加 EMA(144/169) 收敛预热后经验取 >= 500 根；120 日分位是 D1 窗口，不与 D7 相乘。
+  # 保留 1500 根作为保守门槛（XLC≈2100 根、XLRE≈2780 根均满足），但推导理由以此为准。
+  history_requirement: ">= 1500 根 D1（保守值；最长预热为 D7 MACD 34 根≈238 D1 + EMA 预热，120 日分位为 D1 窗口，不与 D7 相乘）"
+
+profile_overrides:
+  # 差异点：仅限“标的特性”，其余与个股一致
+  sector:
+    eligibility:
+      liquidity: {min_daily_volume_usd: 20000000, max_spread_bps: 15, max_estimated_slippage_bps: 20}
+      volatility: {min_atr_pct: 0.004, max_atr_pct: 0.08}
+    rating: {require_structure_family_for_a: true}
+    correlation: {risk_group: us_sector, max_same_direction_signals: 4, max_group_exposure_pct: 0.20}
+    cost: {cost_bps: 2.0, slippage_bps: 2.0}
+  index:
+    eligibility:
+      liquidity: {min_daily_volume_usd: 100000000, max_spread_bps: 8, max_estimated_slippage_bps: 10}
+      volatility: {min_atr_pct: 0.003, max_atr_pct: 0.06}
+    rating: {require_structure_family_for_a: true}
+    correlation: {risk_group: us_index, max_same_direction_signals: 1, max_group_exposure_pct: 0.35}
+    cost: {cost_bps: 1.5, slippage_bps: 1.0}
+
+validation:
+  parity_tests:
+    - "同一 bars 输入下，sector/index 与个股的 strategy_checks 输出结构必须完全一致（字段与单位）"
+    - "允许差异的字段白名单：eligibility 阈值、rating.require_structure_family_for_a、cost_bps"
+  reconciliation:
+    sample_rate: 0.05
+    tolerance: {close_rel_diff_bp: 5, volume_rel_diff_pct: 0.5, missing_session_count: 0}

@@ -90,6 +90,12 @@ class InstrumentConfig:
     base_asset: str = ""
     quote_asset: str = ""
     venue: str = ""
+    # Detection scope metadata. Empty means "not classified yet", which keeps
+    # every pre-existing instrument byte-identical in behaviour.
+    role: str = ""
+    benchmark_role: str = ""
+    gics_code: str = ""
+    gics_sector: str = ""
 
     def __post_init__(self) -> None:
         if self.instrument_type not in {"spot", "cfd", "future", "equity", "etf", "perpetual"}:
@@ -110,6 +116,40 @@ class InstrumentConfig:
             object.__setattr__(self, "venue", self.market)
         if self.revision_overlap_bars is not None and self.revision_overlap_bars < 0:
             raise ValueError("revision_overlap_bars must be non-negative")
+        _validate_detection_scope(self)
+
+
+SUPPORTED_ROLES = frozenset(
+    {"stock", "sector", "index", "index_secondary", "reference", "crypto", "commodity", "macro"}
+)
+
+
+def _validate_detection_scope(instrument: InstrumentConfig) -> None:
+    """Reject detection scopes that cannot be measured with the shared pipeline.
+
+    A cash index has no volume, so relative_volume and the liquidity gate are
+    permanently unavailable; indexing it as a detection target silently produces
+    unexecutable rows.  It may only be a reference series.
+    """
+
+    if not instrument.role:
+        if instrument.benchmark_role:
+            raise ValueError("benchmark_role requires an index detection role")
+        return
+    if instrument.role not in SUPPORTED_ROLES:
+        raise ValueError(f"unsupported instrument role: {instrument.role}")
+    if instrument.role in {"index", "index_secondary"}:
+        if instrument.source_symbol.startswith("^"):
+            raise ValueError(
+                "index detection requires a tradeable ETF proxy; cash indices can only be reference"
+            )
+        if instrument.instrument_type not in {"etf", "equity"}:
+            raise ValueError("index detection requires an etf or equity instrument")
+        if not instrument.benchmark_role:
+            raise ValueError("index detection requires a benchmark_role")
+        return
+    if instrument.benchmark_role:
+        raise ValueError("benchmark_role is only valid for index detection scopes")
 
 
 @dataclass(frozen=True)

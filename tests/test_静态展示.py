@@ -9,7 +9,9 @@ from urllib.parse import quote
 import pytest
 
 from inv_trend.observability.静态展示 import (
+    GROUPS,
     PAGES,
+    pages_in_group,
     create_server,
     export_all,
     export_page,
@@ -27,25 +29,21 @@ def test_catalog_has_exactly_the_seven_showcase_pages():
     assert [page.id for page in PAGES] == [
         "pipeline-board",
         "audit-report",
-        "refactor-acceptance-s1-s5",
         "us-top100",
         "us-direction-map",
         "us-decision-desk",
+        "us-strategy",
         "us-market-thermometer",
     ]
     assert [page.kind for page in PAGES] == [
-        "asset", "asset", "asset", "generated", "generated", "generated", "generated",
+        "asset", "asset", "generated", "generated", "generated", "generated", "generated",
     ]
 
 
-def test_all_fixed_page_resources_are_packaged():
+def test_all_fixed_page_resources_exist():
     for path in (
         "数据管理流水线任务看板_v1.html",
         "美股前100指标_审计验收汇报.html",
-        "refactor-acceptance-s1-s5/refactor-acceptance-s1-s5.html",
-        "refactor-acceptance-s1-s5/assets/charts.js",
-        "refactor-acceptance-s1-s5/_shared/js/echarts.min.js",
-        "refactor-acceptance-s1-s5/_shared/fonts/WorkSans-Regular.ttf",
     ):
         assert PAGES_ROOT.joinpath(*Path(path).parts).is_file(), path
 
@@ -114,6 +112,7 @@ def test_export_all_writes_fixed_assets_and_generated_outputs(tmp_path):
         "美股前100方向偏度总览.html",
         "美股前100投资决策面板.html",
         "美股前100市场温度面板.html",
+        "美股前100策略与信号.html",
         "市场温度历史.json",
         "美股前100指标数据.json",
         "美股前100指标_回执.json",
@@ -126,12 +125,11 @@ def test_export_all_writes_fixed_assets_and_generated_outputs(tmp_path):
     assert result.missing == ()
     assert (output / "数据管理流水线任务看板_v1.html").is_file()
     assert (output / "美股前100指标_审计验收汇报.html").is_file()
-    assert (output / "refactor-acceptance-s1-s5" / "refactor-acceptance-s1-s5.html").is_file()
-    assert (output / "refactor-acceptance-s1-s5" / "assets" / "charts.js").is_file()
     assert (output / "美股前100指标看板.html").is_file()
     assert (output / "美股前100方向偏度总览.html").is_file()
     assert (output / "美股前100投资决策面板.html").is_file()
     assert (output / "美股前100市场温度面板.html").is_file()
+    assert (output / "美股前100策略与信号.html").is_file()
 
 
 def test_export_single_generated_page_requires_source_file(tmp_path):
@@ -154,7 +152,6 @@ def test_preview_server_serves_index_pages_and_rejects_traversal(tmp_path):
         for path, expected in (
             ("/", "固定展示页面"),
             ("/pages/数据管理流水线任务看板_v1.html", "数据管理流水线"),
-            ("/pages/refactor-acceptance-s1-s5/refactor-acceptance-s1-s5.html", "S1–S5"),
             ("/pages/美股前100指标看板.html", "generated snapshot"),
         ):
             connection = HTTPConnection("127.0.0.1", port, timeout=5)
@@ -264,3 +261,9 @@ def test_market_thermometer_renderer_health_history_and_escape():
     assert "</script>" not in html.split("<script>", 1)[0]
     for text in ("市场温度", "评级分布", "波动状态", "数据新鲜度", "温度历史", "非投资建议", "88.0"):
         assert text in html, text
+
+def test_every_page_belongs_to_a_declared_group():
+    declared = {group.id for group in GROUPS}
+    assert {page.group for page in PAGES} <= declared
+    for group_id in declared:
+        assert pages_in_group(group_id), group_id

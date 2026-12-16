@@ -12,7 +12,7 @@ from inv_trend.data.models import DataLineageError
 from inv_trend.monitoring.事件存储 import EventStore
 from inv_trend.monitoring.回放 import HistoricalReplay
 from inv_trend.monitoring.策略适配 import ReferenceAccount
-from inv_trend.monitoring.模型 import Event, EventKind, Phase, StateRecord
+from inv_trend.core.监控模型_v1 import Event, EventKind, Phase, StateRecord
 from inv_trend.monitoring.状态机 import transition
 from tests.test_监控扫描与回放合同 import market as market, scanner, current_time
 from tests.test_监控状态与事务合同 import facts, decision

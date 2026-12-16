@@ -27,7 +27,7 @@ _SIGNAL_RULE_FIELDS = {
 }
 
 
-def normalize_parameter_name(name: str, symbols: tuple[str, ...]) -> str:
+def _normalize_parameter_name(name: str, symbols: tuple[str, ...]) -> str:
     if name.startswith("turtle.rules."):
         name = "rules." + name.removeprefix("turtle.rules.")
     elif name.startswith("risk.") and name.removeprefix("risk.") in _EXECUTION_FIELDS:
@@ -48,7 +48,7 @@ def normalize_parameter_name(name: str, symbols: tuple[str, ...]) -> str:
 def expand_parameter_grid(plan: BacktestPlan) -> tuple[dict[str, Any], ...]:
     normalized: dict[str, tuple[Any, ...]] = {}
     for raw_name, values in plan.parameter_space.items():
-        name = normalize_parameter_name(raw_name, plan.symbols)
+        name = _normalize_parameter_name(raw_name, plan.symbols)
         if name in normalized:
             raise ValueError(f"duplicate normalized parameter: {name}")
         normalized[name] = tuple(values)

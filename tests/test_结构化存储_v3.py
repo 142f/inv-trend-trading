@@ -5,7 +5,7 @@ import hashlib
 import json
 import sqlite3
 import pytest
-from inv_trend.storage.结构化存储_v3 import UnifiedStore, CatalogPath, StoreError, DB_RELATIVE
+from inv_trend.infra.结构化存储_v3 import UnifiedStore, CatalogPath, StoreError, DB_RELATIVE
 
 @pytest.fixture
 def store(tmp_path):
@@ -96,9 +96,9 @@ def test_glob_keeps_path_segments(store):
 
 
 def test_database_lake_selected(store):
-    from inv_trend.data.storage import DataLake
+    from inv_trend.data.storage import open_data_lake
     from inv_trend.data.数据湖适配_v3 import DatabaseDataLake
-    lake=DataLake(store.root)
+    lake=open_data_lake(store.root)
     assert isinstance(lake,DatabaseDataLake)
     assert lake.catalog_path==store.path
     lake.write_json({'value':1},Path('manifests/a.json'))
@@ -173,8 +173,8 @@ def test_unified_stage_store(store):
 
 
 def test_stage_fault_is_atomic(store):
-    from inv_trend.storage.仓库 import Storage
-    repo=Storage(store.root.parent)
+    from inv_trend.storage import open_storage
+    repo=open_storage(store.root.parent)
     def fail(phase):
         if phase=='FILES_PUBLISHED':raise RuntimeError('fault')
     with pytest.raises(RuntimeError):repo.publish('test','r1','date',{'a.json':b'{}'},fault=fail)
@@ -278,7 +278,7 @@ def test_exact_empty_range_columns_and_object_nulls(tmp_path):
 
 def _storage_version(store,version,parent=None):
     # Binary storage contract only; deliberately NOT presented as Parquet decoding.
-    from inv_trend.storage.结构化存储_v3 import digest,canonical,utcnow
+    from inv_trend.infra.结构化存储_v3 import digest,canonical,utcnow
     key=f'processed/TEST/D1/{version}/source.bin';data=version.encode()
     store.put_object(key,data,info={'rows_count':1})
     qkey=f'quality_reports/{version}.json'
@@ -296,9 +296,9 @@ def _storage_version(store,version,parent=None):
 
 
 def test_activation_idempotent_stale_cas_and_atomic_rollback(store,monkeypatch):
-    from inv_trend.data.storage import DataLake
+    from inv_trend.data.storage import open_data_lake
     from inv_trend.data.models import DataLineageError
-    lake=DataLake(store.root)
+    lake=open_data_lake(store.root)
     p1,m1=_storage_version(store,'test-v1');p2,m2=_storage_version(store,'test-v2','test-v1')
     lake.activate_curated('TEST','D1','test-v1','run-test-v1',p1,dataset_manifest_path=m1,expected_current_version=None)
     before=store.rows('SELECT * FROM dataset_heads')
@@ -323,8 +323,8 @@ def test_activation_idempotent_stale_cas_and_atomic_rollback(store,monkeypatch):
 
 
 def test_sql_authority_detects_compatibility_current_drift(store):
-    from inv_trend.data.storage import DataLake
-    lake=DataLake(store.root);key,mkey=_storage_version(store,'test-v1')
+    from inv_trend.data.storage import open_data_lake
+    lake=open_data_lake(store.root);key,mkey=_storage_version(store,'test-v1')
     lake.activate_curated('TEST','D1','test-v1','run-test-v1',key,dataset_manifest_path=mkey)
     with store.connect() as db:db.execute("UPDATE current_versions SET version='bad'")
     assert not store.validate()['ok']
@@ -356,10 +356,10 @@ def test_existing_virtual_study_cannot_be_overwritten(store):
 
 @pytest.mark.parametrize('field',['quality','artifact'])
 def test_publication_rejects_misbound_manifest_before_commit(store,field):
-    from inv_trend.data.storage import DataLake
+    from inv_trend.data.storage import open_data_lake
     from inv_trend.data.models import DataLineageError
-    from inv_trend.storage.结构化存储_v3 import digest,canonical
-    lake=DataLake(store.root);key,mkey=_storage_version(store,'test-v1')
+    from inv_trend.infra.结构化存储_v3 import digest,canonical
+    lake=open_data_lake(store.root);key,mkey=_storage_version(store,'test-v1')
     manifest=store.read_document(mkey)
     if field=='quality':
         q={'dataset_version':'different','symbol':'TEST','timeframe':'D1','actual_bars':1}

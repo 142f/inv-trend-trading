@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
-from typing import Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
 
 from inv_trend.adapters.daily.composition import create_daily_run_artifact_writer
 from inv_trend.adapters.daily.data_lineage import CurrentLineageAdapter
@@ -460,9 +460,20 @@ class LegacyDailyRuntimeAdapter:
         )
 
 
+if TYPE_CHECKING:
+    from .ports import DailyWorkflowRuntimePort
+
+
+def create_legacy_runtime(**kwargs: Any) -> "DailyWorkflowRuntimePort":
+    """Build the established runtime for callers that still construct DailyWorkflow."""
+
+    return LegacyDailyRuntimeAdapter(**kwargs)
+
+
 __all__ = [
     "DeferredStateDailyRuntimeAdapter",
     "LegacyDailyRuntimeAdapter",
     "PreCommitDailyRuntimeAdapter",
     "ReadOnlyDailyStateAdapter",
+    "create_legacy_runtime",
 ]

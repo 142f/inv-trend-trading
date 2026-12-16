@@ -514,7 +514,7 @@ class DailyRunArtifactWriter:
         """
 
         if self._renderer is None:
-            from .composition import create_daily_report_renderer
+            from .renderer_factory import create_daily_report_renderer
 
             self._renderer = create_daily_report_renderer()
         return self._renderer
@@ -787,13 +787,17 @@ def _complete_result(snapshot: Mapping[str, Any], row: Mapping[str, Any]) -> dic
     }
 
 
-def _stage(row: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+def stage_entry(row: Mapping[str, Any], name: str) -> Mapping[str, Any]:
     direct = row.get(f"{name}_result")
     if isinstance(direct, Mapping):
         return direct
     stages = _mapping(row.get("stages"))
     value = stages.get(name)
     return value if isinstance(value, Mapping) else {}
+
+
+# Backwards-compatible private alias; external callers should import stage_entry.
+_stage = stage_entry
 
 
 def _configuration_snapshot(

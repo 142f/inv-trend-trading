@@ -61,3 +61,31 @@ outputs/*
 !outputs/README.md
 
 # docs/, tests/, and scripts/ stay tracked.
+
+# ---------------------------------------------------------------------------
+# 非代码内容：生成物 / 缓存 / 过程证据（可复跑再生，不入库）
+# ---------------------------------------------------------------------------
+/artifacts/metrics/
+/artifacts/okx_trafi/
+/artifacts/fundamentals/
+/artifacts/us_extras/
+/artifacts/data_source_extension/
+/artifacts/*.json
+/artifacts/*.zip
+/artifacts/*.patch
+/artifacts/*.txt
+# 仅保留两条回滚材料（tests/unit/test_rollback_artifacts_v1.py 钉住）
+/artifacts/history/*
+!/artifacts/history/重构v2_基线工作树_20261120.patch
+!/artifacts/history/重构v2_基线快照_20261120.zip
+
+# 本地工具会话与临时草稿
+.workbuddy/
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# 误落在仓库根的本机 pip 缓存（2026-12-16 清理后防止再次入库）
+/pip/

@@ -1,0 +1,43 @@
+{
+  "as_of": "2026-11-17",
+  "rows": [
+    {
+      "market": "US",
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "volume": 45945500,
+      "turnover": null,
+      "currency": "USD",
+      "price_digits": 2,
+      "industry": null,
+      "as_of": "2026-11-16",
+      "source": "yahoo",
+      "close": 211.9,
+      "prev_close": 210.8,
+      "open": 211.6,
+      "high": 212.5,
+      "low": 211.1,
+      "change": 1.1,
+      "change_pct": 0.52
+    },
+    {
+      "market": "A",
+      "symbol": "600519",
+      "name": "贵州茅台",
+      "volume": 35116,
+      "turnover": 5094594655,
+      "currency": "CNY",
+      "price_digits": 2,
+      "industry": "酿酒行业",
+      "as_of": "2026-11-17",
+      "source": "eastmoney",
+      "close": 1545,
+      "prev_close": 1540,
+      "open": 1544.7,
+      "high": 1545.6,
+      "low": 1544.2,
+      "change": 5,
+      "change_pct": 0.32
+    }
+  ]
+}

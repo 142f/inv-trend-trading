@@ -88,6 +88,7 @@ def trend_decision_result(payload: Mapping[str, Any]) -> TrendDecisionResult:
         reverse_evidence=tuple(str(item) for item in payload.get("reverse_evidence", ())),
         risk_blocks=tuple(str(item) for item in payload.get("risk_blocks", ())),
         event_decisions=tuple(rows(payload.get("event_decisions"))),
+        policy_hits=tuple(rows(payload.get("policy_hits"))),
         commit_projection=mapping(payload.get("commit_projection")),
         commit_projection_hash=optional_text(payload.get("commit_projection_hash")),
         conclusion=str(payload.get("conclusion", "")),

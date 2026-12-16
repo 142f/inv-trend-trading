@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import sqlite3
 
 from inv_trend.core.阶段协议_v1 import RawBar, Bar, digest, timestamp, utc_now
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 
 EQUITIES = ("AMD", "AMZN", "AVGO", "MSFT", "NVDA", "ORCL", "QQQ", "TSM")
 

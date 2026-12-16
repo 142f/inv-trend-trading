@@ -24,8 +24,9 @@ from inv_trend.observability.脱敏 import redact
 from .页面 import (
     SORT_LABELS, display_time, filter_form, links, page, progress_bar, replay_table, status_pill,
 )
+from .K线 import render_panel
 from .回放记录 import ReplaySessionReader
-from .模型 import DecisionSnapshot, StateRecord, timeframe
+from inv_trend.core.监控模型_v1 import DecisionSnapshot, StateRecord, timeframe
 from .新鲜度 import MonitoringFreshnessPolicy
 from .策略适配 import ReferenceAccount
 
@@ -420,13 +421,21 @@ def create_app(reader):
     def home_alias():
         return RedirectResponse('/', status_code=307)
 
-    def targetpage(symbol: str, frame: str):
+    def targetpage(symbol: str, frame: str, period: str | None = None,
+                    basis: str | None = None):
         model = detail_or_404(symbol, frame)
         body = '<p><a href="/">← 返回监控列表</a></p>'
         body += '<h1>' + escape(model['asset'] + ' / ' + model['timeframe']) + '</h1>'
         body += ('<p>Data Health: ' + escape(model['data_health']) + ' · Current Signal: '
                  + escape(model['current_signal']) + ' · Monitoring State: ' + escape(model['monitoring_state']) + '</p>')
         body += links()
+        body += render_panel(
+            root=getattr(reader.config, 'data_root', '.'),
+            symbol=model['asset'], frame=model['timeframe'], period=period or 'D1',
+            repository=reader.repository,
+            base_path='/targets/' + quote(model['asset'], safe='') + '/' + model['timeframe'],
+            basis=basis or 'spot',
+        )
         for title, value in [('阻断原因', model['blockers']), ('Decision Snapshot', model['snapshot']),
                               ('状态', model['state']), ('Quality Report / Manifest', model['metadata']),
                               ('事件与通知历史', model['events']), ('运行历史', model['run_history'])]:
@@ -434,12 +443,14 @@ def create_app(reader):
         return page(model['asset'] + '监控详情', body)
 
     @app.get('/targets/{symbol}/{frame}', response_class=HTMLResponse)
-    def target_html(symbol: str, frame: str):
-        return targetpage(symbol, frame)
+    def target_html(symbol: str, frame: str, period: str | None = None,
+                       basis: str | None = None):
+        return targetpage(symbol, frame, period, basis)
 
     @app.get('/r/targets/{symbol}/{frame}', response_class=HTMLResponse)
-    def target_html_v1(symbol: str, frame: str):
-        return targetpage(symbol, frame)
+    def target_html_v1(symbol: str, frame: str, period: str | None = None,
+                          basis: str | None = None):
+        return targetpage(symbol, frame, period, basis)
 
     @app.get('/r/notifications', response_class=HTMLResponse)
     def notificationspage(status: str | None = None, symbol: str | None = None, limit: int = 100):

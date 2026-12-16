@@ -8,6 +8,7 @@ from inv_trend.application.daily_models import (
 )
 from inv_trend.application.daily_stages import TrendDecisionService
 from inv_trend.application.strategy_config import TrendDecisionConfig
+from inv_trend.core.rules import DecisionPolicyRegistry, DecisionRuleHit
 
 
 def _data(*, observation_only: bool = False, version: str = "dataset-v1") -> DataUpdateResult:
@@ -170,3 +171,111 @@ def test_trend_decision_config_is_strict() -> None:
         TrendDecisionConfig.from_mapping({"made_up": True})
     with pytest.raises(ValueError, match="execution_grade"):
         TrendDecisionConfig.from_mapping({"execution_grade": "B"})
+
+class _FixedRule:
+    def __init__(self, rule_id: str, priority: int, hit: DecisionRuleHit | None) -> None:
+        self.rule_id = rule_id
+        self.priority = priority
+        self.hit = hit
+        self.snapshot = None
+
+    def evaluate(self, snapshot):
+        self.snapshot = snapshot
+        return self.hit
+
+
+def _passed_eligibility():
+    return {"status": "PASSED", "evaluated": True, "passed": True, "results": []}
+
+
+def test_empty_policy_registry_preserves_base_decision_hash() -> None:
+    data = _data()
+    screening = _screen(data, grade="A", direction="long", eligibility=_passed_eligibility())
+    base = TrendDecisionService().decide(data, screening)
+    empty = TrendDecisionService(policy=DecisionPolicyRegistry()).decide(data, screening)
+    assert base.decision == "LONG"
+    assert empty.result_hash == base.result_hash
+    assert empty.policy_hits == ()
+
+
+def test_policy_rule_can_override_action_with_auditable_evidence() -> None:
+    data = _data()
+    screening = _screen(data, grade="A", direction="long", eligibility=_passed_eligibility())
+    rule = _FixedRule(
+        "risk-off",
+        10,
+        DecisionRuleHit(
+            rule_id="risk-off",
+            rationale="组合波动率超过预算",
+            confidence=0.83,
+            action="wait",
+            evidence={"portfolio_vol": 0.31},
+        ),
+    )
+    result = TrendDecisionService(policy=DecisionPolicyRegistry([rule])).decide(data, screening)
+
+    assert (result.decision, result.execution_state) == ("WAIT", "WAIT")
+    assert result.reason_code == "POLICY_risk-off"
+    assert result.policy_hits[0]["rule_id"] == "risk-off"
+    assert result.policy_hits[0]["evidence"] == {"portfolio_vol": 0.31}
+    assert result.confidence["policy_confidence"] == 0.83
+    assert rule.snapshot["trend_direction"] == "LONG"
+    assert rule.snapshot["rating"]["grade"] == "A"
+    assert result.to_dict()["policy_hits"][0]["action"] == "WAIT"
+
+
+def test_policy_hits_are_ordered_by_priority_and_first_action_wins() -> None:
+    data = _data()
+    screening = _screen(data, grade="A", direction="long", eligibility=_passed_eligibility())
+    low = _FixedRule("a-low", 1, DecisionRuleHit(rule_id="a-low", rationale="low", action="enter_short"))
+    high = _FixedRule("z-high", 10, DecisionRuleHit(rule_id="z-high", rationale="high", action="wait"))
+    registry = DecisionPolicyRegistry([low, high])
+
+    assert registry.rule_ids == ("z-high", "a-low")
+    result = TrendDecisionService(policy=registry).decide(data, screening)
+    assert result.reason_code == "POLICY_z-high"
+    assert [hit["rule_id"] for hit in result.policy_hits] == ["z-high", "a-low"]
+
+
+def test_policy_advisory_hit_does_not_change_the_base_action() -> None:
+    data = _data()
+    screening = _screen(data, grade="A", direction="long", eligibility=_passed_eligibility())
+    rule = _FixedRule(
+        "note",
+        0,
+        DecisionRuleHit(rule_id="note", rationale="仅记录", confidence=0.4),
+    )
+    result = TrendDecisionService(policy=DecisionPolicyRegistry([rule])).decide(data, screening)
+
+    assert (result.decision, result.execution_state) == ("LONG", "ENTER_LONG")
+    assert result.policy_hits[0]["rule_id"] == "note"
+
+
+def test_policy_registry_rejects_duplicate_and_invalid_rules() -> None:
+    rule = _FixedRule("dup", 0, None)
+    with pytest.raises(ValueError, match="duplicate"):
+        DecisionPolicyRegistry([rule, rule])
+    with pytest.raises(ValueError, match="confidence"):
+        DecisionRuleHit(rule_id="bad", rationale="bad", confidence=1.1)
+    with pytest.raises(ValueError, match="unsupported decision action"):
+        DecisionRuleHit(rule_id="bad", rationale="bad", action="BUY")
+def test_policy_cannot_override_hard_risk_block() -> None:
+    data = _data()
+    screening = _screen(
+        data,
+        grade="A",
+        direction="short",
+        eligibility={
+            "status": "BLOCKED",
+            "evaluated": True,
+            "passed": False,
+            "results": [{"direction": "short", "trade_eligible": False, "hard_blocks": ["EVENT_RISK_HIGH"]}],
+        },
+    )
+    rule = _FixedRule("promote", 10, DecisionRuleHit(rule_id="promote", rationale="force", action="enter_short"))
+    result = TrendDecisionService(policy=DecisionPolicyRegistry([rule])).decide(data, screening)
+
+    assert (result.decision, result.execution_state) == ("WAIT", "WAIT")
+    assert result.reason_code == "RISK_BLOCKED"
+    assert result.policy_hits == ()
+

@@ -59,6 +59,14 @@ class AdapterDefaults:
             raise ValueError(f"{self.name}: response contains invalid timestamps")  # type: ignore[attr-defined]
 
 
+def _direct_urlopen(request: Request, *, timeout: int):
+    """Open without any proxy handler (used when the system proxy is broken)."""
+
+    from urllib.request import ProxyHandler, build_opener
+
+    return build_opener(ProxyHandler({})).open(request, timeout=timeout)
+
+
 def get_bytes_with_retry(
     url: str, *, timeout: int, retries: int = 3, headers: dict[str, str] | None = None
 ) -> bytes:
@@ -67,8 +75,17 @@ def get_bytes_with_retry(
     for attempt in range(1, retries + 1):
         try:
             request = Request(url, headers=headers or {})
-            with urlopen(request, timeout=timeout) as response:
-                return response.read()
+            try:
+                with urlopen(request, timeout=timeout) as response:
+                    return response.read()
+            except URLError as exc:
+                # A broken system proxy (Windows registry -> missing socket) fails
+                # before any request is sent; retry directly once so public
+                # market data does not depend on local proxy settings.
+                if isinstance(getattr(exc, "reason", None), FileNotFoundError):
+                    with _direct_urlopen(request, timeout=timeout) as response:
+                        return response.read()
+                raise
         except HTTPError as exc:
             last = exc
             if exc.code in {429, 500, 502, 503, 504} and attempt < retries:
@@ -227,8 +244,10 @@ class YahooChartProvider(AdapterDefaults):
         else:
             values.pop("adjusted_close")
             frame = pd.DataFrame(values)
-        if len(frame) and "adjusted_close" not in frame:
-            frame["adjusted_close"] = frame["close"]
+        # Do not fabricate an adjusted close from the raw close: that silently
+        # downgrades the price basis while the instrument still advertises
+        # provider_adjusted_close. normalize_bars flags the missing basis and
+        # select_completed_bars reports it in the quality counters.
         self.validate_response(frame, request)
         return ProviderResult(frame, request.instrument.source_symbol, self.name,
                               request.instrument.license, {"url": url, "research_only": True}, raw_payload=raw_payload)

@@ -12,7 +12,7 @@ def main(argv=None):
     parser.add_argument('--candidate-limit',type=int)
     parser.add_argument('--skip-stress',action='store_true')
     a=parser.parse_args(argv);root=a.root.resolve();sys.path.insert(0,str(root/'src'))
-    from inv_trend.storage.结构化存储_v3 import UnifiedStore,normalize_ref
+    from inv_trend.infra.结构化存储_v3 import UnifiedStore,normalize_ref
     if normalize_ref(a.study)!=a.study or '/' in a.study:parser.error('study必须是安全的单层名称')
     store=UnifiedStore(root/'data')
     from inv_trend.application.滚动验证 import run_research

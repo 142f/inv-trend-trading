@@ -11,7 +11,7 @@ from inv_trend.observability.脱敏 import redact
 
 from .事件存储 import StateConflictError
 from .执行记录 import RuntimeLedger
-from .模型 import DecisionSnapshot, Event, EventKind, digest, timeframe
+from inv_trend.core.监控模型_v1 import DecisionSnapshot, Event, EventKind, digest, timeframe
 
 
 class HealthRecorder:

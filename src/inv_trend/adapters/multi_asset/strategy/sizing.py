@@ -7,7 +7,7 @@ import math
 from inv_trend.core.数量步长_v1 import floor_to_step
 
 
-def _risk_sized_qty(
+def risk_sized_qty(
     equity: float,
     unit_1n_risk_pct: float,
     n: float,
@@ -18,6 +18,11 @@ def _risk_sized_qty(
         return 0.0
     raw_qty = equity * unit_1n_risk_pct / (n * point_value)
     return _round_down(raw_qty, qty_step)
+
+
+# Backwards-compatible alias: the underscore name is still imported by the
+# strategy package exports and by tests. New code should use risk_sized_qty.
+_risk_sized_qty = risk_sized_qty
 
 
 def _round_down(value: float, step: float) -> float:

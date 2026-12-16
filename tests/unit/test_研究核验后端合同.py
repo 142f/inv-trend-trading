@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from inv_trend.storage.研究结果_v3 import ResultRepository
-from inv_trend.storage.结构化存储_v3 import StoreError, UnifiedStore
+from inv_trend.infra.结构化存储_v3 import StoreError, UnifiedStore
 from inv_trend.storage.滚动核验 import verify_research
 
 

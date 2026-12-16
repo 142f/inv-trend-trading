@@ -8,8 +8,8 @@ import uuid
 
 import pandas as pd
 
-from inv_trend.monitoring.模型 import DecisionSnapshot, digest, timestamp
-from inv_trend.observability.脱敏 import redact
+from inv_trend.core.监控模型_v1 import DecisionSnapshot, digest, timestamp
+from inv_trend.infra.脱敏 import redact
 from .渠道 import NotificationError
 
 
@@ -198,7 +198,7 @@ class NotificationWorker:
         accepted = self.queue.finish(claim, now=now, receipt=receipt if error is None else None,
                                      error=error, max_attempts=self.max_attempts, retry_seconds=delay)
         if self.health is not None:
-            from inv_trend.monitoring.模型 import EventKind
+            from inv_trend.core.监控模型_v1 import EventKind
             self.health.observe('notification', self.channel.channel_id,
                 'NOTIFICATION_FAILURE' if error or not accepted else 'NOTIFICATION_RECOVERED',
                 now=now, severity='ERROR' if error or not accepted else 'INFO',

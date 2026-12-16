@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-11-17T16:00:00+00:00",
+  "checks": [
+    {
+      "name": "缺失值统计",
+      "status": "warn",
+      "detail": "turnover=1"
+    }
+  ],
+  "nulls": [
+    {
+      "field": "turnover",
+      "missing_rows": 1,
+      "reason": "源未提供"
+    }
+  ],
+  "aligned": true,
+  "null_counts": {
+    "turnover": 1
+  }
+}

@@ -1,0 +1,15 @@
+# 市场面板/市场闸门的阈值与权重（配置与代码分离的单一真源）。
+# 这里只放"决策口径"参数；策略本身参数仍在 strategy.yaml。
+schema_version: "1"
+market_panel:
+  near_trigger_pct: 2.0        # 距触发 <= 该百分比算"接近触发"
+  adx_strong: 25.0             # ADX >= 该值算强趋势
+  degraded_min_valid_ratio: 0.6 # 有效样本占比低于该值时宽度块标记 degraded
+  temperature_weights:         # 市场温度 = macd_long*w0 + above_ema55*w1 + breakout_balance*w2
+    macd_long: 0.4
+    above_ema55: 0.3
+    breakout_balance: 0.3
+  # 决策口径：状态确认窗口（由 scripts/状态滞回评估_v1.py 标定，改它就会改当天评级）
+  regime_confirm_bars: 3
+  regime_adx_strong_offset: 10.0   # ADX 强趋势 = adx_threshold + 该偏移
+  efficiency_window: 20            # 效率系数回看窗口

@@ -13,7 +13,7 @@ from inv_trend.monitoring.事件存储 import EventStore
 from inv_trend.monitoring.扫描器 import CodeVersion, MonitorScanner
 from inv_trend.monitoring.回放 import HistoricalReplay
 from inv_trend.monitoring.策略适配 import ReferenceAccount, TurtleEvaluator
-from inv_trend.monitoring.模型 import Phase
+from inv_trend.core.监控模型_v1 import Phase
 from tests.test_historical_data import FakeProvider
 from tests.test_数据封版合同 import service as service
 from tests.test_海龟入场过滤合同 import bars as price_bars
@@ -28,7 +28,7 @@ def market_repository(service, root, *, timeframe='D1', future_prices=None):
     import json
     root.mkdir()
     if hasattr(service.lake, 'store'):
-        from inv_trend.storage.结构化存储_v3 import UnifiedStore
+        from inv_trend.infra.结构化存储_v3 import UnifiedStore
         UnifiedStore(root, create=True)
     else:
         engine = service.lake._catalog_engine
@@ -267,7 +267,7 @@ def test_strategy_calculation_does_not_mutate_supplied_reference_portfolio():
 
 def test_observed_position_direction_is_independent_of_opposite_market_candidate():
     from inv_trend.monitoring.状态机 import Facts, transition
-    from inv_trend.monitoring.模型 import StateRecord
+    from inv_trend.core.监控模型_v1 import StateRecord
     result = transition(StateRecord('BTC', 'D1'), Facts(False, True, False, True, False, True, True,
                         -1, position_open=True, position_ref='observed-long', position_direction=1))
     assert result.after.phase is Phase.POSITION and result.after.direction == 1

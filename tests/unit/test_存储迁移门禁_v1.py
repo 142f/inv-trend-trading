@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from inv_trend.storage.数据生命周期_v3 import ready_to_replace
-from inv_trend.storage.结构化存储_v3 import StoreError, UnifiedStore
+from inv_trend.infra.结构化存储_v3 import StoreError, UnifiedStore
 
 
 def test_schema_migrations_are_ordered_and_complete(tmp_path):

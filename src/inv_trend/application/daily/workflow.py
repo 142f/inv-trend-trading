@@ -35,6 +35,7 @@ from .notification_delivery import NotificationDeliveryService
 from .ports import DailyWorkflowRuntimePort
 from .run_contract import BEIJING, DEFAULT_BOOTSTRAP_DAYS, DailyMarketScanResult
 from .signal_commit import SignalCommitService
+from .decision_rules import build_judgement_policy
 from .stage_payloads import (
     context_symbols as _context_symbols,
     commit_context_payload,
@@ -851,7 +852,9 @@ class DailyWorkflow(CommitEvidenceGuard):
             raise ValueError("staging context has an invalid pinned strategy configuration") from exc
         return (
             StrategyScreeningService(daily_checks, trend_decision),
-            TrendDecisionService(trend_decision),
+            # Judgement layer: explicit thresholds turn evidence into a verdict
+            # and recommendation; advisory by default (see decision_rules).
+            TrendDecisionService(trend_decision, build_judgement_policy()),
         )
 
     @staticmethod

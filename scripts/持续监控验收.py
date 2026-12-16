@@ -23,7 +23,7 @@ from inv_trend.monitoring.进程监督 import ProcessSupervisor
 from inv_trend.monitoring.运行配置 import load_runtime_config
 from inv_trend.notifications.渠道 import WebhookNotifier
 from inv_trend.notifications.队列 import NotificationPolicy,NotificationQueue
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 
 
 def market_hashes(root):

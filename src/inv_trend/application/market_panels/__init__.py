@@ -8,11 +8,28 @@ quantity, market aggregates and the temperature history) as pure functions.
 
 from .决策推导 import derive_symbol_decision
 from .市场聚合 import aggregate_market, append_history
-from .组合风控 import DEFAULT_CAPS, allocate_portfolio
+from .组合风控 import (
+    DEFAULT_CAPS,
+    STATUS_EXECUTABLE,
+    STATUS_NO_DATA,
+    STATUS_NOT_APPLICABLE,
+    STATUS_NOT_TRIGGERED,
+    STATUS_RISK_BLOCKED,
+    allocate_portfolio,
+    apply_market_cap,
+    classify_row_status,
+)
 
 __all__ = [
     "DEFAULT_CAPS",
+    "STATUS_EXECUTABLE",
+    "STATUS_NO_DATA",
+    "STATUS_NOT_APPLICABLE",
+    "STATUS_NOT_TRIGGERED",
+    "STATUS_RISK_BLOCKED",
     "allocate_portfolio",
+    "apply_market_cap",
+    "classify_row_status",
     "append_history",
     "aggregate_market",
     "derive_symbol_decision",

@@ -1,0 +1,76 @@
+id: okx_股票衍生品_20261117
+as_of: 2026-11-17T16:11:47.235025Z
+source: https://www.okx.com/api/v5/public/instruments?instType=SWAP
+members:
+  - instId: AAPL-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: AMD-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: AMZN-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: AVGO-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: COIN-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: GOOGL-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: INTC-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.1
+    tickSz: 0.01
+  - instId: JPM-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: META-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: MSFT-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: MSTR-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: NFLX-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: NVDA-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: ORCL-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: PLTR-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: QQQ-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: SPY-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01
+  - instId: TSLA-USDT-SWAP
+    ctVal: 1
+    lotSz: 0.01
+    tickSz: 0.01

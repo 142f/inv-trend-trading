@@ -5,7 +5,7 @@ from inv_trend.infra.integrity import sha256_file
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 import sqlite3
-from .结构化存储_v3 import UnifiedStore,StoreError
+from inv_trend.infra.结构化存储_v3 import UnifiedStore,StoreError
 from inv_trend.infra.locking import FileLock
 
 

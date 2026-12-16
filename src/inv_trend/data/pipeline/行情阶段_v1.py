@@ -379,7 +379,15 @@ class BarsCore:
             publishable = False
         else:
             publishable = True
-        config_hash = stable_hash(asdict(instrument))
+        # Scope metadata (role/gics/benchmark) describes how a symbol is
+        # *classified*, not how its bars were produced; hashing empty scope
+        # fields would invalidate every published dataset whenever the catalog
+        # gains a new instrument class.
+        config_payload = asdict(instrument)
+        for scope_key in ("role", "benchmark_role", "gics_code", "gics_sector"):
+            if not config_payload.get(scope_key):
+                config_payload.pop(scope_key, None)
+        config_hash = stable_hash(config_payload)
         metadata_hash = stable_hash(result.metadata)
         legacy_partial_in_current = (
             not existing_curated.empty

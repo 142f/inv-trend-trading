@@ -144,7 +144,7 @@ def test_confirmed_display_rechecks_the_recorded_account_observation_deadline(ma
 
 def test_validly_rehashed_snapshot_for_another_instrument_is_blocked(market, tmp_path):
     from dataclasses import replace
-    from inv_trend.monitoring.模型 import DecisionSnapshot
+    from inv_trend.core.监控模型_v1 import DecisionSnapshot
     reader, monitor, _ = view(market, tmp_path)
     with monitor.store._connection() as db:
         row = db.execute('SELECT input_key,payload FROM decisions WHERE symbol=?', ('BTC',)).fetchone()

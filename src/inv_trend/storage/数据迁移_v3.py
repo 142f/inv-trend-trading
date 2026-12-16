@@ -5,7 +5,14 @@ from pathlib import Path
 import sqlite3
 import struct
 import time
-from .结构化存储_v3 import UnifiedStore, StoreError, normalize_ref, digest, utcnow
+from inv_trend.infra.结构化存储_v3 import (
+    StoreError,
+    UnifiedStore,
+    digest,
+    normalize_ref,
+    stage_of_key,
+    utcnow,
+)
 
 
 def parquet_footer(data):
@@ -47,14 +54,6 @@ def parquet_footer(data):
     return {'rows_count':footer.get(3),'schema':schema}
 
 
-def _stage(key):
-    first=key.split('/')[0]
-    if first=='raw':return 'raw'
-    if first in ('curated','normalized','legacy','quarantine','reviews'):return 'processed'
-    if first=='features':return 'features'
-    if first in ('signals','backtests','reports'):return first
-    return 'metadata'
-
 
 def migrate(source, destination, *, round_id=1, compress=True, indexes=True):
     source=Path(source).resolve();destination=Path(destination).resolve()
@@ -92,7 +91,7 @@ def migrate(source, destination, *, round_id=1, compress=True, indexes=True):
                     target_kind='document';target_id=sha;action='IN_DATABASE'
                 else:
                     info=parquet_footer(data) if p.suffix=='.parquet' else None
-                    store.put_object(key,data,stage=_stage(key),info=info,db=db)
+                    store.put_object(key,data,stage=stage_of_key(key),info=info,db=db)
                     target_kind='object';target_id=sha;action='CONTENT_ADDRESS'
                 db.execute('INSERT INTO source_inventory VALUES(?,?,?,?,?,?,1,?)',
                     (key,sha,len(data),action,target_kind,target_id,'保留原始字节；物理副本按SHA256合并'))

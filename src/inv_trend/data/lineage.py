@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
+from inv_trend.infra.json_io import read_json_object
 from inv_trend.infra.integrity import sha256_file
 from .models import DataCertificationError, DataLineageError
-from .storage import DataLake
+from .数据湖协议_v1 import LakeView
+
+__all__ = ["CurrentLineage", "VersionedLineage"]
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ class VersionedLineage:
 
 
 def load_versioned_lineage(
-    lake: DataLake,
+    lake: LakeView,
     symbol: str,
     timeframe: str,
     dataset_version: str,
@@ -129,7 +131,7 @@ def load_versioned_lineage(
 
 
 def load_current_lineage(
-    lake: DataLake,
+    lake: LakeView,
     symbol: str,
     timeframe: str,
     *,
@@ -140,7 +142,7 @@ def load_current_lineage(
 
 
 def _load_update_lineage(
-    lake: DataLake,
+    lake: LakeView,
     symbol: str,
     timeframe: str,
     *,
@@ -156,7 +158,7 @@ def _load_update_lineage(
 
 
 def _load_current_lineage(
-    lake: DataLake,
+    lake: LakeView,
     symbol: str,
     timeframe: str,
     *,
@@ -324,7 +326,7 @@ def _validate_report_contract(
         raise DataCertificationError('quality report does not certify strategy-visible data')
 
 
-def _validate_approval(lake: DataLake, manifest: dict[str, Any]) -> None:
+def _validate_approval(lake: LakeView, manifest: dict[str, Any]) -> None:
     run_id = str(manifest.get('publication_run_id') or '')
     if run_id.startswith('approval-'):
         from .review import verify_approval_manifest
@@ -333,15 +335,13 @@ def _validate_approval(lake: DataLake, manifest: dict[str, Any]) -> None:
 
 
 def _read_json(path: Path, label: str) -> dict[str, Any]:
+    # parsing 单一实现见 infra.文件操作.read_json_object；文案仍是本层契约。
     if not path.exists():
         raise DataLineageError(f"{label} is missing: {path}")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        return read_json_object(path)
+    except (OSError, ValueError) as exc:
         raise DataLineageError(f"invalid {label}: {path}") from exc
-    if not isinstance(payload, dict):
-        raise DataLineageError(f"invalid {label} payload: {path}")
-    return payload
 
 
 def _verify_hash(path: Path, expected: object, label: str) -> None:

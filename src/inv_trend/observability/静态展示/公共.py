@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from html import escape
+from urllib.parse import quote
 
 BASE_META_KEYS: tuple[tuple[str, str], ...] = (
     ("provider", "数据来源"),
@@ -308,12 +309,39 @@ function drawSpark(canvas, spark, logicalH){
 """
 
 
+
+
+OVERVIEW_TABS: tuple[tuple[str, str], ...] = (
+    ("美股前100市场温度面板.html", "市场温度"),
+    ("美股前100指标看板.html", "标的指标"),
+    ("美股前100方向偏度总览.html", "方向共识"),
+)
+
+TABS_CSS = """
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.tabs .tab{padding:4px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);
+  text-decoration:none;font-size:13px;background:var(--card)}
+.tabs .tab.on{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+.tabs .tab:focus-visible{outline:2px solid var(--long);outline-offset:2px}
+"""
+
+
+def render_tabs(current: str) -> str:
+    """Tab bar shared by the three market-overview pages (one click between views)."""
+
+    items = []
+    for target, label in OVERVIEW_TABS:
+        marker = ' class="tab on" aria-current="page"' if target == current else ' class="tab"'
+        items.append(f'<a{marker} href="{escape(quote(target))}">{escape(label)}</a>')
+    return '<nav class="tabs" aria-label="市场总览视图">' + "".join(items) + "</nav>"
+
 def render_document(
     template: str,
     *,
     data=None,
     history=None,
     placeholders: dict[str, str] | None = None,
+    tab_page: str | None = None,
 ) -> str:
     """Assemble one self-contained page from its template and shared pieces.
 
@@ -334,4 +362,15 @@ def render_document(
         document = document.replace("%HISTORY%", embed_json(history))
     if data is not None:
         document = document.replace("%DATA%", embed_json(data))
+    if tab_page and any(target == tab_page for target, _ in OVERVIEW_TABS):
+        nav = render_tabs(tab_page)
+        document = document.replace("<style>", "<style>\n" + TABS_CSS, 1)
+        anchor = document.find('<dl class="meta">')
+        close = document.find("</dl>", anchor) if anchor >= 0 else -1
+        if close >= 0:
+            cut = close + len("</dl>")
+            document = document[:cut] + "\n" + nav + document[cut:]
+        else:
+            document = document.replace("<body>", "<body>\n" + nav, 1)
     return document
+

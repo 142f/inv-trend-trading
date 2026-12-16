@@ -41,6 +41,9 @@ class DailyChecksConfig:
     rating_b_min_score: float = 4.0
     rating_a_min_families: int = 3
     rating_b_min_families: int = 2
+    # Sector/index scopes enable this: SMA/EMA/MACD are trend-derived and highly
+    # collinear, so an A grade should also need the price-structure family.
+    require_structure_family_for_a: bool = False
 
     def __post_init__(self) -> None:
         if not self.turtle_systems or any(
@@ -121,7 +124,16 @@ class DailyChecksConfig:
                 "atr_percentile_high",
             },
         )
-        rating = section("rating", {"a_min_score", "b_min_score", "a_min_families", "b_min_families"})
+        rating = section(
+            "rating",
+            {
+                "a_min_score",
+                "b_min_score",
+                "a_min_families",
+                "b_min_families",
+                "require_structure_family_for_a",
+            },
+        )
         defaults = cls()
         return cls(
             turtle_systems=tuple(
@@ -150,7 +162,22 @@ class DailyChecksConfig:
             rating_b_min_score=float(rating.get("b_min_score", defaults.rating_b_min_score)),
             rating_a_min_families=int(rating.get("a_min_families", defaults.rating_a_min_families)),
             rating_b_min_families=int(rating.get("b_min_families", defaults.rating_b_min_families)),
+            require_structure_family_for_a=_strict_bool(
+                rating.get(
+                    "require_structure_family_for_a",
+                    defaults.require_structure_family_for_a,
+                ),
+                "daily_checks.rating.require_structure_family_for_a",
+            ),
         )
+
+
+def _strict_bool(value: Any, name: str) -> bool:
+    """Reject strings and numbers: a truthy "false" must never enable a gate."""
+
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be a boolean")
+    return value
 
 
 @dataclass(frozen=True)
@@ -166,18 +193,25 @@ class TrendDecisionConfig:
 
     execution_grade: str = "A"
     eligibility_gate_enabled: bool = False
+    #: unspecified = legacy behaviour; research = never emit ENTER_*;
+    #: formal = must run behind the eligibility gate.
+    mode: str = "unspecified"
 
     def __post_init__(self) -> None:
         if self.execution_grade != "A":
             raise ValueError("trend_decision.execution_grade must be 'A'")
         if not isinstance(self.eligibility_gate_enabled, bool):
             raise ValueError("trend_decision.eligibility_gate_enabled must be boolean")
+        if self.mode not in {"unspecified", "research", "formal"}:
+            raise ValueError("trend_decision.mode must be unspecified, research or formal")
+        if self.mode == "formal" and not self.eligibility_gate_enabled:
+            raise ValueError("trend_decision.mode=formal requires eligibility_gate_enabled=true")
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> "TrendDecisionConfig":
         if not isinstance(raw, Mapping):
             raise ValueError("trend_decision must be a mapping")
-        allowed = {"execution_grade", "eligibility_gate_enabled"}
+        allowed = {"execution_grade", "eligibility_gate_enabled", "mode"}
         unknown = set(raw) - allowed
         if unknown:
             raise ValueError(
@@ -186,6 +220,7 @@ class TrendDecisionConfig:
         return cls(
             execution_grade=str(raw.get("execution_grade", "A")),
             eligibility_gate_enabled=raw.get("eligibility_gate_enabled", False),
+            mode=str(raw.get("mode", "unspecified")),
         )
 
 

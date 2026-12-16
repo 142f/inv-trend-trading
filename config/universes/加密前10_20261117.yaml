@@ -1,0 +1,28 @@
+id: 加密前10_20261117
+as_of: 2026-11-17T16:11:47.235025Z
+source: coingecko market_cap_desc
+members:
+  - symbol: BTC
+    instId: BTC-USDT-SWAP
+    market_cap_rank: 1
+  - symbol: ETH
+    instId: ETH-USDT-SWAP
+    market_cap_rank: 2
+  - symbol: BNB
+    instId: BNB-USDT-SWAP
+    market_cap_rank: 4
+  - symbol: XRP
+    instId: XRP-USDT-SWAP
+    market_cap_rank: 6
+  - symbol: SOL
+    instId: SOL-USDT-SWAP
+    market_cap_rank: 7
+  - symbol: TRX
+    instId: TRX-USDT-SWAP
+    market_cap_rank: 8
+  - symbol: HYPE
+    instId: HYPE-USDT-SWAP
+    market_cap_rank: 10
+  - symbol: ZEC
+    instId: ZEC-USDT-SWAP
+    market_cap_rank: 11

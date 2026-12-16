@@ -20,10 +20,12 @@ from inv_trend.data.models import (CatalogAccessError, CatalogBackendConflictErr
 from inv_trend.observability.脱敏 import redact
 
 from .事件存储 import EventStore
-from .模型 import DecisionSnapshot, Event, EventKind, Phase, StateRecord, digest, timeframe
+from inv_trend.core.监控模型_v1 import DecisionSnapshot, Event, EventKind, Phase, StateRecord, digest, timeframe
 from .新鲜度 import MonitoringFreshnessPolicy
 from .状态机 import Facts, transition
 from .策略适配 import ReferenceAccount, TurtleEvaluator, evidence
+
+__all__ = ["MarketRepository"]
 
 
 class MarketRepository(Protocol):

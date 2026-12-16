@@ -62,8 +62,9 @@ namespaces = false
 
 [tool.setuptools.package-data]
 "inv_trend.storage" = ["*.sql"]
+"inv_trend.infra" = ["*.sql"]
 "inv_trend.application.backtest" = ["*.css", "*.js"]
-"inv_trend.config" = ["strategy.yaml"]
+"inv_trend.config" = ["market_thresholds.yaml", "strategy.yaml"]
 "inv_trend.data.config" = ["assets.yaml"]
 "inv_trend.application.config" = ["strategy.yaml"]
 "inv_trend.adapters.detector.config" = ["strategy.yaml"]
@@ -71,13 +72,26 @@ namespaces = false
 "inv_trend.adapters.multi_asset.config" = ["defaults.yaml"]
 "inv_trend.observability.静态展示" = [
   "pages/*.html",
-  "pages/refactor-acceptance-s1-s5/*.html",
-  "pages/refactor-acceptance-s1-s5/assets/*.js",
-  "pages/refactor-acceptance-s1-s5/_shared/js/*.js",
-  "pages/refactor-acceptance-s1-s5/_shared/fonts/*.ttf",
-  "pages/refactor-acceptance-s1-s5/_shared/fonts/*.txt",
 ]
+"inv_trend.observability.静态展示._shared" = [
+  "assets/*.css",
+  "assets/*.js",
+  "assets/vendor/*.js",
+]
+
+[tool.coverage.run]
+source = ["src/inv_trend"]
+branch = false
+
+[tool.coverage.report]
+fail_under = 80
+skip_covered = true
 
 [tool.ruff]
 target-version = "py310"
 line-length = 100
+
+[tool.ruff.lint]
+# 固定门禁的 ruff 规则集（原默认 E4/E7/E9/F）。新版 ruff 的默认选择会变化，
+# 若不显式声明，同一份代码在不同解释器下会从 177 条变成 796 条并在门禁里误报 FAIL。
+select = ["E4", "E7", "E9", "F"]

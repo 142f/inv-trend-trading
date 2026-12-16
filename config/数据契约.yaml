@@ -1,0 +1,37 @@
+# 权威数据产品契约：谁是最新数据、允许多旧、缺了怎么判定
+# 目的：任何报告/决策必须先通过本契约的新鲜度与来源检查。
+version: 1
+as_of: 2026-11-22
+products:
+  - id: us_snapshot
+    path: data/snapshots
+    pattern: "_us_*"
+    as_of_field: as_of
+    max_age_days: 4
+    owner: scripts/update_market_snapshot.py
+    note: 东财美股快照，行情字段的唯一权威来源
+  - id: indicators_deliverable
+    path: deliverables/美股前100指标数据.json
+    as_of_field: as_of
+    max_age_days: 4
+    owner: scripts/美股前100指标.py
+    note: 看板与决策面板的输入；超预算不得对外发布
+  - id: fundamentals
+    path: artifacts/fundamentals/latest.json
+    as_of_field: as_of
+    generated_at_field: generated_at_utc
+    max_age_hours: 168
+    owner: scripts/update_fundamentals_v1.py
+    required: false
+    note: 缺失时估值一律 unavailable，禁止补零
+  - id: catalog_curated
+    path: data/metadata/研究目录_v3.sqlite3
+    as_of_field: as_of
+    max_age_days: 4
+    owner: scripts/数据目录管理_v3.py
+    required: false
+    note: 冻结研究集；不作为当日行情来源
+rules:
+  - 同一份报告只能引用一个 as_of；混合 as_of 必须在报告里逐项标注
+  - 任一产品超出 max_age_days 时，实时运行必须失败退出，复盘需显式 --allow-stale
+  - 估值/基本面缺失时输出 unavailable 与原因，不得用价格或同业中位数顶替

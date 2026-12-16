@@ -9,7 +9,7 @@ from typing import Mapping
 
 import yaml
 
-from .模型 import digest, timeframe
+from inv_trend.core.监控模型_v1 import digest, timeframe
 
 
 @dataclass(frozen=True)

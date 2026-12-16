@@ -1,0 +1,60 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "exchangeTimezoneName": "America/New_York",
+          "longName": "Apple Inc.",
+          "shortName": "Apple Inc."
+        },
+        "timestamp": [
+          1762506000,
+          1762592400,
+          1762678800
+        ],
+        "indicators": {
+          "quote": [
+            {
+              "open": [
+                210.1,
+                211.2,
+                212.3
+              ],
+              "high": [
+                211.5,
+                212.6,
+                213.4
+              ],
+              "low": [
+                209.4,
+                210.5,
+                211.2
+              ],
+              "close": [
+                210.9,
+                212,
+                212.8
+              ],
+              "volume": [
+                40000000,
+                39000000,
+                38000000
+              ]
+            }
+          ],
+          "adjclose": [
+            {
+              "adjclose": [
+                210.9,
+                212,
+                212.8
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

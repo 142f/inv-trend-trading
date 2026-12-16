@@ -13,6 +13,13 @@ from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
+from inv_trend.core.regime import (
+    BLOCK_EXTREME_RISK,
+    BLOCK_RANGE_BOUND,
+    RegimeAssessment,
+    RegimeThresholds,
+    assess_regime_from_row,
+)
 
 from ..models import (
     AssetConfig,
@@ -156,12 +163,12 @@ class TradeEligibilityChecker:
         soft_warnings.extend(liquidity_blocks)
 
         # 4. 市场状态
-        regime, regime_score, regime_blocks = self._check_market_regime(
+        regime, regime_state, regime_blocks = self._check_market_regime(
             row, bars, thresholds
         )
-        if MarketRegime.EXTREME_RISK in (regime,):
+        if BlockedReason.MARKET_EXTREME_RISK in regime_blocks:
             hard_blocks.append(BlockedReason.MARKET_EXTREME_RISK)
-        elif MarketRegime.RANGE_BOUND in (regime,):
+        elif BlockedReason.MARKET_RANGE_BOUND in regime_blocks:
             soft_warnings.append(BlockedReason.MARKET_RANGE_BOUND)
 
         # 5. 波动率
@@ -227,7 +234,7 @@ class TradeEligibilityChecker:
 
         # 12. 最终判定
         overall_score = self._compute_overall_score(
-            regime_score, quality_score, len(hard_blocks), len(soft_warnings)
+            regime_state.confidence, quality_score, len(hard_blocks), len(soft_warnings)
         )
 
         if hard_blocks:
@@ -263,7 +270,7 @@ class TradeEligibilityChecker:
             suggested_position_size=position_size,
             suggested_risk_unit=risk_unit,
             risk_group=risk_group,
-            regime_score=regime_score,
+            regime_score=regime_state.confidence,
             quality_score=quality_score,
             overall_score=overall_score,
             metadata={
@@ -276,6 +283,7 @@ class TradeEligibilityChecker:
                     "explicit" if self._explicit_thresholds is not None else "market_config"
                 ),
                 "instrument_check": instrument_evidence,
+                "market_state": regime_state.to_dict(),
             },
         )
 
@@ -414,70 +422,40 @@ class TradeEligibilityChecker:
         row: pd.Series,
         bars: pd.DataFrame,
         thresholds: EligibilityThresholds,
-    ) -> tuple[MarketRegime, float, list[BlockedReason]]:
-        blocks: list[BlockedReason] = []
+    ) -> tuple[MarketRegime, RegimeAssessment, list[BlockedReason]]:
+        """Classify the tape with the shared regime layer.
+
+        The classifier reads only the completed bars up to the evaluated row, so
+        the verdict is causal.  The previous implementation scored the regime
+        from the share of up days, which flagged a persistent trend as
+        EXTREME_RISK, and read a Donchian column that usually does not exist,
+        which silently degraded every symbol to RANGE_BOUND.
+        """
+
         mt = thresholds.market_regime
-
-        sma_short = float(row.get(f"sma_{mt.trend_ma_short}", np.nan))
-        sma_long = float(row.get(f"sma_{mt.trend_ma_long}", np.nan))
-        close = float(row["close"])
-
-        has_trend = False
-        if np.isfinite(sma_short) and np.isfinite(sma_long):
-            if sma_short > sma_long and close > sma_short:
-                has_trend = True
-            elif sma_short < sma_long and close < sma_short:
-                has_trend = True
-
-        # ADX 模拟
-        atr = float(row.get("atr", np.nan))
-        if not np.isfinite(atr) or atr <= 0:
-            regime = MarketRegime.NEUTRAL
-            return regime, 0.4, blocks
-
-        # 计算简单的方向性评分
-        returns = bars["close"].tail(50).pct_change().dropna()
-        if len(returns) < 10:
-            regime = MarketRegime.NEUTRAL
-            return regime, 0.3, blocks
-
-        positive_ratio = float((returns > 0).mean())
-        avg_return = float(returns.mean())
-        std_return = float(returns.std())
-
-        if std_return == 0:
-            regime = MarketRegime.RANGE_BOUND
-            return regime, 0.2, blocks
-
-        directional_score = avg_return / std_return if std_return > 0 else 0.0
-
-        donchian_width = float(
-            row.get(f"channel_high_{max(20, len(bars) // 4)}", np.nan)
-        ) - float(row.get(f"channel_low_{max(20, len(bars) // 4)}", np.nan))
-        if np.isfinite(donchian_width) and np.isfinite(atr):
-            width_atr = donchian_width / atr
-        else:
-            width_atr = 0.0
-
-        if abs(directional_score) > 0.15 and has_trend:
-            regime = MarketRegime.TREND_FRIENDLY
-            regime_score = 0.8
-        elif abs(directional_score) > 0.10:
-            regime = MarketRegime.WEAK_TREND
-            regime_score = 0.6
-        elif width_atr < 2.0:
-            regime = MarketRegime.RANGE_BOUND
-            regime_score = 0.3
-            blocks.append(BlockedReason.MARKET_RANGE_BOUND)
-        elif positive_ratio < 0.35 or positive_ratio > 0.65:
-            regime = MarketRegime.EXTREME_RISK
-            regime_score = 0.1
-            blocks.append(BlockedReason.MARKET_EXTREME_RISK)
-        else:
-            regime = MarketRegime.NEUTRAL
-            regime_score = 0.5
-
-        return regime, regime_score, blocks
+        closes = pd.to_numeric(bars["close"], errors="coerce").tail(
+            mt.false_breakout_lookback + 1
+        )
+        assessment = assess_regime_from_row(
+            row,
+            ma_short_period=mt.trend_ma_short,
+            ma_long_period=mt.trend_ma_long,
+            closes=list(closes),
+            thresholds=RegimeThresholds(
+                adx_weak=mt.adx_threshold,
+                adx_strong=mt.adx_strong_threshold,
+                efficiency_window=mt.false_breakout_lookback,
+            ),
+        )
+        blocks = [
+            reason
+            for name, reason in (
+                (BLOCK_EXTREME_RISK, BlockedReason.MARKET_EXTREME_RISK),
+                (BLOCK_RANGE_BOUND, BlockedReason.MARKET_RANGE_BOUND),
+            )
+            if name in assessment.blockers
+        ]
+        return MarketRegime(assessment.regime), assessment, blocks
 
     # ── 5. 波动率 ────────────────────────────────────────────────────────
 

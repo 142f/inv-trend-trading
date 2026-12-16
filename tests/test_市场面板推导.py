@@ -116,6 +116,21 @@ def test_suggested_qty_floors_the_risk_budget():
     assert decision["suggested_qty"]["long"] * 2.0 * atr <= 500.0 + 2.0 * atr
 
 
+def test_decision_carries_regime_and_sizing_audit():
+    bars = _bars(_breakout_series())
+    decision, _prepared = _decision(bars)
+    regime = decision["regime"]
+    assert regime["regime"] in {
+        "TREND_FRIENDLY", "WEAK_TREND", "RANGE_BOUND", "EXTREME_RISK", "NEUTRAL",
+    }
+    assert 0.0 <= regime["confidence"] <= 1.0
+    assert set(regime["evidence"]) and isinstance(regime["blockers"], list)
+    sizing = decision["sizing"]
+    assert sizing["adjusted_qty"]["long"] <= sizing["base_qty"]["long"]
+    assert decision["suggested_qty"]["long"] == sizing["adjusted_qty"]["long"]
+    assert sizing["risk_pct_effective"] == pytest.approx(0.005 * sizing["state_scale"])
+
+
 def test_short_history_degrades_to_nulls_without_raising():
     bars = _bars(list(np.linspace(100.0, 110.0, 12)))
     decision, _prepared = _decision(bars)
@@ -174,15 +189,23 @@ def test_aggregate_market_counts_medians_and_temperature():
     assert market["breadth"]["above_sma20_pct"] == 66.7
     assert market["breadth"]["above_ema55_pct"] == 66.7
     assert market["breadth"]["macd_long_pct"] == 33.3
-    assert market["breadth"]["adx_strong_pct"] == 33.3
+    assert market["breadth"]["adx_strong_pct"] == 50.0  # ADX missing on 1 of 3 rows
+    assert market["breadth"]["samples"] == {
+        "above_sma20": 3,
+        "above_ema55": 3,
+        "macd_long": 3,
+        "adx_strong": 2,
+    }
+    assert market["breadth"]["degraded"] is False
     assert market["median_adx"] == 24.0
     assert market["median_relative_volume"] == 1.4
     assert market["triggered_count"] == 2
     assert market["near_count"] == 1  # CCC only; AAA's 55-day near entry is masked by its triggered state
     assert 0.0 <= market["temperature_score"] <= 100.0
-    net_pct = (1 - 2) / 3 * 100  # one long breakout, two short breakouts over 3 rows
-    expected = 0.4 * 33.3 + 0.3 * 66.7 + 0.3 * net_pct
-    assert market["temperature_score"] == pytest.approx(round(min(100.0, max(0.0, expected)), 1))
+    # One long vs two short breakouts -> centred balance 50 + (1-2)/3*50 = 33.3.
+    assert market["breakout_balance_pct"] == 33.3
+    expected = 0.4 * 33.3 + 0.3 * 66.7 + 0.3 * 33.3
+    assert market["temperature_score"] == pytest.approx(round(expected, 1))
 
 
 def test_append_history_replaces_same_day_and_caps_records(tmp_path):

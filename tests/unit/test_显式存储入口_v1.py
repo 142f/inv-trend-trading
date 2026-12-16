@@ -6,7 +6,7 @@ from inv_trend.data.数据湖适配_v3 import DatabaseDataLake
 from inv_trend.storage import StorageIntegrityError, open_storage
 from inv_trend.storage.仓库 import Storage
 from inv_trend.storage.统一仓库适配_v3 import DatabaseStorage
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 
 
 def test_data_lake_explicit_backends_and_auto(tmp_path):
@@ -20,8 +20,8 @@ def test_data_lake_explicit_backends_and_auto(tmp_path):
     assert isinstance(open_data_lake(root), DatabaseDataLake)
     with pytest.raises(DataLineageError, match="legacy backend"):
         open_data_lake(root, backend="legacy")
-    with pytest.warns(DeprecationWarning, match="open_data_lake"):
-        assert isinstance(DataLake(root), DatabaseDataLake)
+    with pytest.raises(DataLineageError, match="open_data_lake"):
+        DataLake(root)
 
 
 def test_storage_explicit_backends_and_auto(tmp_path):
@@ -32,8 +32,8 @@ def test_storage_explicit_backends_and_auto(tmp_path):
     assert isinstance(open_storage(project), DatabaseStorage)
     with pytest.raises(StorageIntegrityError, match="legacy backend"):
         open_storage(project, backend="legacy")
-    with pytest.warns(DeprecationWarning, match="open_storage"):
-        assert isinstance(Storage(project), DatabaseStorage)
+    with pytest.raises(StorageIntegrityError, match="open_storage"):
+        Storage(project)
 
 
 @pytest.mark.parametrize("opener", [open_data_lake, open_storage])
@@ -44,7 +44,7 @@ def test_invalid_backend_fails_closed(tmp_path, opener):
 
 def test_one_declared_authority_is_shared_by_both_stacks():
     from inv_trend.infra import backend
-    from inv_trend.storage.结构化存储_v3 import DB_RELATIVE
+    from inv_trend.infra.结构化存储_v3 import DB_RELATIVE
 
     assert DB_RELATIVE == backend.V3_AUTHORITY_PATH
     assert backend.LEGACY_CATALOGS == ("catalog.sqlite3", "catalog.duckdb")

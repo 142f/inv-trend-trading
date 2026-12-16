@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from inv_trend.monitoring.模型 import DecisionSnapshot, EventKind, Phase, StateRecord
+from inv_trend.core.监控模型_v1 import DecisionSnapshot, EventKind, Phase, StateRecord
 from inv_trend.monitoring.状态机 import Facts, transition
 from inv_trend.monitoring.事件存储 import EventStore, StateConflictError
 

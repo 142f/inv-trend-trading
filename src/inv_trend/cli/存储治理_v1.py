@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 from inv_trend.storage.数据生命周期_v3 import cleanup, ready_to_replace, backup_database
 
 

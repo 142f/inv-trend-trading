@@ -30,7 +30,7 @@ from inv_trend.core.serializers import as_mapping as _mapping
 from inv_trend.core.signals import CORRECTED_STRATEGY_VERSION
 
 
-def build_parser() -> argparse.ArgumentParser:
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--symbol", action="append", help="Configured D1 symbol; repeat as needed")
     parser.add_argument("--data-root", default="data")
@@ -191,7 +191,7 @@ def _stage_main(argv: Sequence[str]) -> int:
 def _run_staged_main(argv: Sequence[str]) -> int:
     """Run the new stage chain with the complete historical daily argument set."""
 
-    parser = build_parser()
+    parser = _build_parser()
     args = parser.parse_args(argv)
     if args.bootstrap_days < 1:
         parser.error("--bootstrap-days must be positive")

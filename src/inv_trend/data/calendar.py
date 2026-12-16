@@ -40,7 +40,7 @@ def us_session_bounds(day: date, *, market: str) -> tuple[pd.Timestamp, pd.Times
     return opening.tz_convert('UTC'), closing.tz_convert('UTC')
 
 
-def us_session_bar_starts(day: date, *, market: str, freq: str) -> pd.DatetimeIndex:
+def _us_session_bar_starts(day: date, *, market: str, freq: str) -> pd.DatetimeIndex:
     bounds = us_session_bounds(day, market=market)
     if bounds is None:
         return pd.DatetimeIndex([], tz='UTC')
@@ -64,7 +64,7 @@ def canonical_bar_ends(stamps, *, market: str, session: str, freq: str) -> pd.Da
             ends.append(pd.NaT)
         elif delta >= pd.Timedelta('1D'):
             ends.append(bounds[1])
-        elif stamp not in us_session_bar_starts(day, market=market, freq=freq):
+        elif stamp not in _us_session_bar_starts(day, market=market, freq=freq):
             ends.append(pd.NaT)
         else:
             ends.append(min(stamp + delta, bounds[1]))
@@ -84,7 +84,7 @@ def latest_completed_us_bar(now, *, market: str, freq: str) -> pd.Timestamp:
             if bounds[1] <= clock:
                 return pd.Timestamp(candidate, tz='UTC')
         else:
-            starts = us_session_bar_starts(candidate, market=market, freq=freq)
+            starts = _us_session_bar_starts(candidate, market=market, freq=freq)
             completed = starts[canonical_bar_ends(starts, market=market, session='regular', freq=freq) <= clock]
             if len(completed):
                 return completed[-1]
@@ -98,7 +98,7 @@ def expected_bar_starts(*, market: str, session: str, start, end, freq: str) -> 
     if session == 'regular' and market in {'xnas', 'xnys'}:
         days = pd.date_range(start.tz_convert('America/New_York').normalize(),
                              end.tz_convert('America/New_York').normalize(), freq='D')
-        stamps = [stamp for day in days for stamp in us_session_bar_starts(day.date(), market=market, freq=freq)
+        stamps = [stamp for day in days for stamp in _us_session_bar_starts(day.date(), market=market, freq=freq)
                   if start <= stamp <= end]
         return pd.DatetimeIndex(stamps, tz='UTC')
     return pd.date_range(start, end, freq=freq)

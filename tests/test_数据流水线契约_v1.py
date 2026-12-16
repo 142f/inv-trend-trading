@@ -47,6 +47,16 @@ VOLATILE = frozenset({
 
 _STABLE_PROVIDER_LOCATION = "tests/fixtures/pipeline_bars_d1.csv"
 
+# 基准在 pandas 3 口径（dtype ``str`` / ``datetime64[us]``）下固化。pandas 2 的
+# ``object`` dtype 会改变 ``hash_pandas_object`` 的结果，从而改变内容寻址的
+# dataset_version —— 这是环境口径差异，不是实现漂移。CI 必须固定 pandas 3
+# （或重采基准并接受版本变更）后才能验证身份一致性。
+_PANDAS3 = pd.__version__.split(".", 1)[0] >= "3"
+_pandas3_only = pytest.mark.skipif(
+    not _PANDAS3,
+    reason="pinned baseline captured under pandas>=3 dtypes; current pandas changes dataset_version",
+)
+
 
 class _PinnedLocationCsvBarsProvider(CsvBarsProvider):
     """把 ``provider_metadata.location`` 固定为仓库内相对标识。
@@ -151,6 +161,7 @@ def test_baseline_fixture_is_present_and_pinned(baseline: dict) -> None:
     assert len(baseline["dataset_version"]) == 24
 
 
+@_pandas3_only
 def test_chain_identity_reproduces(baseline: dict, observed: dict) -> None:
     """内容寻址身份必须逐项一致：这是 dataset_version 不可漂移的第一道门。"""
 
@@ -173,6 +184,7 @@ def test_chain_identity_reproduces(baseline: dict, observed: dict) -> None:
         )
 
 
+@_pandas3_only
 def test_manifest_and_quality_payloads_reproduce(baseline: dict, observed: dict) -> None:
     """Manifest / 质量报告 / DatasetManifest 的语义字段逐项一致。"""
 
@@ -181,6 +193,7 @@ def test_manifest_and_quality_payloads_reproduce(baseline: dict, observed: dict)
     assert observed["dataset_manifest"] == baseline["dataset_manifest"]
 
 
+@_pandas3_only
 def test_curated_and_read_frames_reproduce(baseline: dict, observed: dict) -> None:
     """curated 内容与读取结果的列序 / dtype / 行数 / 语义哈希一致。"""
 
@@ -194,12 +207,14 @@ def test_curated_and_read_frames_reproduce(baseline: dict, observed: dict) -> No
     assert observed["curated_frame_hash"] == observed["read_frame_hash"]
 
 
+@_pandas3_only
 def test_versioned_read_matches_current(baseline: dict, observed: dict) -> None:
     assert observed["versioned_rows"] == baseline["versioned_rows"]
     assert observed["versioned_frame_hash"] == baseline["versioned_frame_hash"]
     assert observed["versioned_frame_hash"] == observed["read_frame_hash"]
 
 
+@_pandas3_only
 def test_reprocess_raw_reproduces_the_same_dataset(baseline: dict, observed: dict) -> None:
     """reprocess_raw 不得产生新的 dataset_version 或不同的内容。"""
 

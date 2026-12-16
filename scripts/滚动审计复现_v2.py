@@ -13,7 +13,7 @@ def main(argv=None):
     p.add_argument('--framework-label')
     p.add_argument('--skip-stress',action='store_true')
     a=p.parse_args(argv);sys.path.insert(0,str(Path(a.root)/'src'))
-    from inv_trend.storage.结构化存储_v3 import DB_RELATIVE
+    from inv_trend.infra.结构化存储_v3 import DB_RELATIVE
     if (Path(a.root)/'data'/DB_RELATIVE).is_file():
         from 结构化研究_v3 import main as run_database
         forwarded=['--root',str(a.root),'--study',Path(a.output).name]

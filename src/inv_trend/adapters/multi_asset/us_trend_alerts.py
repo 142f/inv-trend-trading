@@ -19,6 +19,8 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
+__all__ = ["Holding"]
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -82,14 +84,14 @@ def run_us_trend_alerts(config: TrendAlertConfig) -> pd.DataFrame:
     """运行 SPY/QQQ 前 N 大持仓趋势突破扫描，并导出结果。"""
 
     _ensure_dirs(config)
-    holdings = build_monitor_pool(config)
+    holdings = _build_monitor_pool(config)
     LOGGER.info("监控股票池数量：%s", len(holdings))
 
     rows: list[dict[str, object]] = []
     for idx, holding in enumerate(holdings, start=1):
         LOGGER.info("检查 %s/%s：%s %s", idx, len(holdings), holding.symbol, holding.company_name)
         try:
-            bars = fetch_daily_bars(holding.symbol, config)
+            bars = _fetch_daily_bars(holding.symbol, config)
             alerts = detect_trend_breakouts(bars)
             for alert in alerts:
                 rows.append({**_holding_to_row(holding), **alert})
@@ -99,17 +101,17 @@ def run_us_trend_alerts(config: TrendAlertConfig) -> pd.DataFrame:
             time.sleep(config.request_sleep_seconds)
 
     result = pd.DataFrame(rows, columns=_alert_columns())
-    export_alerts(result, config)
-    print_alerts(result)
+    _export_alerts(result, config)
+    _print_alerts(result)
     return result
 
 
-def build_monitor_pool(config: TrendAlertConfig) -> list[Holding]:
+def _build_monitor_pool(config: TrendAlertConfig) -> list[Holding]:
     """获取并合并 ETF 前 N 大持仓，重复股票保留 ETF 来源和权重。"""
 
     by_symbol: dict[str, dict[str, object]] = {}
     for etf in config.etfs:
-        rows = fetch_etf_holdings(etf, config)[: config.top_n]
+        rows = _fetch_etf_holdings(etf, config)[: config.top_n]
         for row in rows:
             symbol = _normalize_symbol(str(row["symbol"]))
             if not symbol:
@@ -142,7 +144,7 @@ def build_monitor_pool(config: TrendAlertConfig) -> list[Holding]:
     return holdings
 
 
-def fetch_etf_holdings(etf: str, config: TrendAlertConfig) -> list[dict[str, object]]:
+def _fetch_etf_holdings(etf: str, config: TrendAlertConfig) -> list[dict[str, object]]:
     """获取 ETF 持仓，优先读取缓存，缓存失效后请求 Schwab 持仓分页接口。"""
 
     etf = etf.upper()
@@ -164,7 +166,7 @@ def fetch_etf_holdings(etf: str, config: TrendAlertConfig) -> list[dict[str, obj
         raise
 
 
-def fetch_daily_bars(symbol: str, config: TrendAlertConfig) -> pd.DataFrame:
+def _fetch_daily_bars(symbol: str, config: TrendAlertConfig) -> pd.DataFrame:
     """获取日 K 数据，优先缓存，失败时回退到已有缓存。"""
 
     symbol = _normalize_symbol(symbol)
@@ -252,7 +254,7 @@ def detect_trend_breakouts(bars: pd.DataFrame) -> list[dict[str, object]]:
     return alerts
 
 
-def export_alerts(alerts: pd.DataFrame, config: TrendAlertConfig) -> dict[str, Path]:
+def _export_alerts(alerts: pd.DataFrame, config: TrendAlertConfig) -> dict[str, Path]:
     """导出 CSV、JSON 和 Markdown 预警结果。"""
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
@@ -268,7 +270,7 @@ def export_alerts(alerts: pd.DataFrame, config: TrendAlertConfig) -> dict[str, P
     return {"csv": csv_path, "json": json_path, "markdown": md_path}
 
 
-def print_alerts(alerts: pd.DataFrame) -> None:
+def _print_alerts(alerts: pd.DataFrame) -> None:
     """控制台输出预警摘要。"""
 
     if alerts.empty:

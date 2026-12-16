@@ -10,7 +10,7 @@ from inv_trend.core.组合账户_v1 import CostModel, PortfolioAccount
 from inv_trend.core.组合风控_v1 import PortfolioAllocationStage, PortfolioInput, RiskConfig
 from inv_trend.data.四资产行情_v1 import MarketBundle, quality_checks
 from inv_trend.application.组合回测_v1 import Experiment, FeatureCache, experiment_grid, run_backtest
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 from inv_trend.storage.组合研究_v1 import PortfolioRepository
 
 

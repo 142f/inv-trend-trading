@@ -98,6 +98,17 @@ def normalize_bars(
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
     if "volume" not in frame:
         frame["volume"] = np.nan
+    # A provider that cannot supply an adjusted close must not be silently
+    # reported as an adjusted series; keep the column populated for schema
+    # compatibility but carry the degradation into quality_flags.
+    expects_adjustment = str(instrument.adjustment_method or "").strip().lower() not in {
+        "",
+        "none",
+        "raw",
+    }
+    adjustment_missing = expects_adjustment and (
+        "adjusted_close" not in frame or not frame["adjusted_close"].notna().any()
+    )
     if "adjusted_close" not in frame:
         frame["adjusted_close"] = frame["close"]
     stamps = pd.to_datetime(frame["timestamp"], errors="coerce")
@@ -152,6 +163,11 @@ def normalize_bars(
 
     jump = clean["close"].pct_change().abs() >= 0.30
     clean["quality_flags"] = np.where(jump, "extreme_jump_review", "")
+    if adjustment_missing:
+        existing = clean["quality_flags"].astype(str)
+        clean["quality_flags"] = np.where(
+            existing.eq(""), "adjustment_missing", existing + ";adjustment_missing"
+        )
     common = {
         "symbol": instrument.symbol, "instrument_id": instrument.instrument_id,
         "asset_class": instrument.asset_class,
@@ -395,6 +411,14 @@ def compare_sources(primary: pd.DataFrame, secondary: pd.DataFrame) -> pd.DataFr
 
 
 def apply_equity_adjustments(frame: pd.DataFrame) -> pd.DataFrame:
+    """Deprecated reconstruction helper; prefer apply_provider_equity_adjustment.
+
+    It scales OHLC by the split factor only, then subtracts dividends from the
+    adjusted close, so the four adjusted prices no longer share one basis.
+    Kept because tests/test_historical_data.py pins the behaviour; production
+    paths consume the provider adjusted close instead.
+    """
+
     out = frame.copy().sort_values("timestamp")
     split = pd.to_numeric(out.get("split_factor", 1.0), errors="coerce").fillna(1.0)
     cumulative = split.iloc[::-1].cumprod().iloc[::-1] / split

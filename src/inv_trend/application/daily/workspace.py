@@ -8,6 +8,7 @@ publication stage promotes a completed run through :class:`DailyRunArtifactWrite
 from __future__ import annotations
 
 from inv_trend.infra.文件操作 import atomic_write
+from inv_trend.infra.json_io import read_json_object
 
 from dataclasses import dataclass
 from datetime import date
@@ -182,12 +183,12 @@ def _validate_segment(value: str, label: str) -> None:
 
 
 def _read_json(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"required staged artifact is missing: {path}")
-    value = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict):
-        raise ValueError(f"staged artifact must contain a JSON object: {path}")
-    return value
+    try:
+        return read_json_object(path)
+    except FileNotFoundError:
+        raise FileNotFoundError(f"required staged artifact is missing: {path}") from None
+    except ValueError:
+        raise ValueError(f"staged artifact must contain a JSON object: {path}") from None
 
 
 def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:

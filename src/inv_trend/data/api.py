@@ -9,7 +9,7 @@ import pandas as pd
 
 from .config import load_instruments
 from .目录核验 import verify_catalog
-from . import 成分股快照 as holdings_snapshots
+import inv_trend.data.成分股快照 as holdings_snapshots
 from .成分股快照 import holding_instrument as _holding_instrument
 from .models import (
     DataLineageError, DataQualityError, DataUnavailableError, DatasetManifest, HoldingsSnapshot, InstrumentConfig, Manifest, SurvivorshipBiasError,

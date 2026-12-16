@@ -258,20 +258,20 @@ def encode_envelope(packet: Envelope) -> bytes:
     return canonical({"payload_type": type(packet.payload).__name__, "envelope": asdict(packet)})
 
 
-def decode_payload(name: str, value: dict[str, Any]) -> Any:
+def _decode_payload(name: str, value: dict[str, Any]) -> Any:
     cls = PAYLOAD_TYPES.get(name)
     if cls is None or set(value) != {f.name for f in fields(cls)}:
         raise ValueError("unknown payload type or unexpected/missing fields")
     value = dict(value)
     if name == "FeatureFrame":
-        value["bar"] = decode_payload("Bar", value["bar"])
+        value["bar"] = _decode_payload("Bar", value["bar"])
         value["values"] = tuple(tuple(x) for x in value["values"])
         value["parameters"] = tuple(tuple(x) for x in value["parameters"])
     elif name == "Signal":
-        value["features"] = decode_payload("FeatureFrame", value["features"])
+        value["features"] = _decode_payload("FeatureFrame", value["features"])
         value["evidence"] = tuple(value["evidence"])
     elif name == "AccountSnapshot":
-        value["fills"] = tuple(decode_payload("Fill", f) for f in value["fills"])
+        value["fills"] = tuple(_decode_payload("Fill", f) for f in value["fills"])
     elif name in ("Evaluation", "Report"):
         value["metrics"] = tuple(tuple(x) for x in value["metrics"])
     return cls(**value)
@@ -284,7 +284,7 @@ def decode_envelope(raw: bytes | str) -> Envelope:
     body = value["envelope"]
     if set(body) != {f.name for f in fields(Envelope)}:
         raise ValueError("unexpected/missing envelope fields")
-    body["payload"] = decode_payload(value["payload_type"], body["payload"])
+    body["payload"] = _decode_payload(value["payload_type"], body["payload"])
     body["context"] = RunContext(**body["context"])
     quality = body["quality"]
     body["quality"] = Quality(quality["status"], tuple(quality["checks"]),

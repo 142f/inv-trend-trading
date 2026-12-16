@@ -607,7 +607,22 @@ def _rating(
     if volume.get("confirmed"):
         score += 1.0
         adjustments.append("relative_volume_confirmed:+1")
-    if len(aligned) >= config.rating_a_min_families and score >= config.rating_a_min_score:
+    structure_confirmed = family_votes["turtle"] == direction
+    structure_required = bool(getattr(config, "require_structure_family_for_a", False))
+    if (
+        len(aligned) >= config.rating_a_min_families
+        and score >= config.rating_a_min_score
+        and structure_required
+        and not structure_confirmed
+    ):
+        # Trend-derived families are collinear; withholding A keeps the grade
+        # honest on sector/index scopes without touching the score itself.
+        adjustments.append("structure_family_missing:a_to_b")
+    if (
+        len(aligned) >= config.rating_a_min_families
+        and score >= config.rating_a_min_score
+        and (structure_confirmed or not structure_required)
+    ):
         grade = "A"
     elif len(aligned) >= config.rating_b_min_families and score >= config.rating_b_min_score:
         grade = "B"

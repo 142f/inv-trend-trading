@@ -1,7 +1,7 @@
 """Append-only portfolio evidence in the existing SQLite authority."""
 from dataclasses import asdict
 
-from .结构化存储_v3 import UnifiedStore, canonical, digest, utcnow
+from inv_trend.infra.结构化存储_v3 import UnifiedStore, canonical, digest, utcnow
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS universes(universe_id TEXT, version TEXT, payload TEXT NOT NULL,
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS reports(study_id TEXT REFERENCES portfolio_studies,na
 """
 
 
-def encoded(value):
+def _encoded(value):
     return canonical(value).decode("utf-8")
 
 
@@ -71,16 +71,16 @@ class PortfolioRepository:
     def begin(self, study_id, protocol, contracts, lineage):
         with self.store.connect() as db:
             db.execute("INSERT INTO portfolio_studies VALUES(?,?,?,?,?,?)",
-                       (study_id, utcnow(), protocol["mode"], "RUNNING", encoded(protocol), digest(canonical(protocol))))
+                       (study_id, utcnow(), protocol["mode"], "RUNNING", _encoded(protocol), digest(canonical(protocol))))
             universe = {"core": protocol["core"], "purpose": "fixed_core_never_replaced"}
-            payload = encoded(universe)
+            payload = _encoded(universe)
             existing = db.execute("SELECT payload FROM universes WHERE universe_id=? AND version=?",
                                   ("BTC_ETH_XAU_XAG", "1.0")).fetchone()
             if existing and existing[0] != payload:
                 raise ValueError("universe version collision")
             db.execute("INSERT OR IGNORE INTO universes VALUES(?,?,?)", ("BTC_ETH_XAU_XAG", "1.0", payload))
             for c in contracts:
-                payload = encoded(asdict(c))
+                payload = _encoded(asdict(c))
                 old = db.execute("SELECT payload FROM instrument_contracts WHERE instrument_id=? AND version=?",
                                  (c.instrument_id, c.version)).fetchone()
                 if old and old[0] != payload:
@@ -88,12 +88,12 @@ class PortfolioRepository:
                 db.execute("INSERT OR IGNORE INTO instrument_contracts VALUES(?,?,?,?)",
                            (c.instrument_id, c.version, c.quality_status, payload))
             db.executemany("INSERT INTO lineage VALUES(?,?,?)",
-                           [(study_id, s, encoded(v)) for s, v in lineage.items()])
+                           [(study_id, s, _encoded(v)) for s, v in lineage.items()])
 
     def trials(self, study_id, window, rows):
         with self.store.connect() as db:
             db.executemany("INSERT INTO parameter_trials VALUES(?,?,?,?,?,?,?,?)", [
-                (study_id, window, c.id, c.family, encoded(asdict(c)), encoded(metrics), status, error)
+                (study_id, window, c.id, c.family, _encoded(asdict(c)), _encoded(metrics), status, error)
                 for c, metrics, status, error in rows])
 
     def lock(self, study_id, window, family, candidate, score, dataset, code):
@@ -104,7 +104,7 @@ class PortfolioRepository:
         with self.store.connect() as db:
             db.execute("INSERT INTO parameter_locks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (lock_id, study_id, window["id"], family, window["train_start"], window["train_end"],
-                        window["oos_start"], window["oos_end"], encoded(asdict(candidate)), score,
+                        window["oos_start"], window["oos_end"], _encoded(asdict(candidate)), score,
                         dataset, "four-asset-v1", code, utcnow()))
         return lock_id
 
@@ -112,18 +112,18 @@ class PortfolioRepository:
         run_id = study_id + "/" + label
         with self.store.connect() as db:
             db.execute("INSERT INTO portfolio_runs VALUES(?,?,?,?,?,?)",
-                       (run_id, study_id, label, scope, encoded(parameters), encoded(metrics)))
+                       (run_id, study_id, label, scope, _encoded(parameters), _encoded(metrics)))
             db.executemany("INSERT INTO portfolio_equity VALUES(?,?,?,?,?)",
-                           [(run_id, r["timestamp"], r["cash"], r["equity"], encoded(r)) for r in curve])
+                           [(run_id, r["timestamp"], r["cash"], r["equity"], _encoded(r)) for r in curve])
             db.executemany("INSERT INTO portfolio_positions VALUES(?,?,?,?)", [
                 (run_id, r["timestamp"], account.contracts[s].instrument_id, q)
                 for r in curve for s, q in r["positions"].items()])
             db.executemany("INSERT INTO portfolio_orders VALUES(?,?,?)",
-                           [(run_id, r["order_id"], encoded(r)) for r in account.orders])
+                           [(run_id, r["order_id"], _encoded(r)) for r in account.orders])
             db.executemany("INSERT INTO portfolio_fills VALUES(?,?,?)",
-                           [(run_id, i, encoded(r)) for i, r in enumerate(account.fills)])
+                           [(run_id, i, _encoded(r)) for i, r in enumerate(account.fills)])
             db.executemany("INSERT INTO portfolio_risk VALUES(?,?,?)",
-                           [(run_id, r["timestamp"], encoded(r)) for r in risks])
+                           [(run_id, r["timestamp"], _encoded(r)) for r in risks])
         return run_id
 
     def record(self, table, keys, payload):
@@ -131,7 +131,7 @@ class PortfolioRepository:
             raise ValueError("unsupported evidence table")
         with self.store.connect() as db:
             db.execute(f"INSERT INTO {table} VALUES({','.join('?' for _ in range(len(keys)+1))})",
-                       (*keys, encoded(payload)))
+                       (*keys, _encoded(payload)))
 
     def finish(self, study_id, status):
         if status not in ("RESEARCH_COMPLETE_FORMAL_BLOCKED", "FAILED"):
@@ -143,7 +143,7 @@ class PortfolioRepository:
     def checkpoint(self, study_id, window, family, scenario, code, dataset, account):
         with self.store.connect() as db:
             db.execute("INSERT INTO portfolio_checkpoints VALUES(?,?,?,?,?,?,?)",
-                       (study_id, window, family, scenario, code, dataset, encoded(account.checkpoint())))
+                       (study_id, window, family, scenario, code, dataset, _encoded(account.checkpoint())))
 
     def report(self, study_id, name, content):
         raw = content.encode("utf-8")

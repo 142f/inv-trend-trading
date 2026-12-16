@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -11,6 +10,7 @@ import pandas as pd
 from inv_trend.config import load_strategy_mapping
 from inv_trend.data.api import HistoricalDataService
 from inv_trend.data.lineage import load_versioned_lineage
+from inv_trend.infra.json_io import read_json_object
 
 from .models import BacktestPlan, BacktestSourceBundle, SourceInstrument
 
@@ -37,8 +37,8 @@ def load_source_bundle(source_run: str | Path, plan: BacktestPlan) -> BacktestSo
             entry = next(f for f in v3["files"] if f["logical_name"] == name)
             complete = _read_json(store.root / entry["path"])
             row = complete["storage_source_row"]
-            from inv_trend.adapters.daily.artifact_publisher import _stage
-            data, screening, decision = (_stage(row, key) for key in ("data_update", "strategy_screening", "trend_decision"))
+            from inv_trend.adapters.daily.artifact_publisher import stage_entry
+            data, screening, decision = (stage_entry(row, key) for key in ("data_update", "strategy_screening", "trend_decision"))
         elif not canonical.is_dir():
             raise FileNotFoundError(f"source run has no canonical directory for {symbol}: {canonical}")
         else:
@@ -127,12 +127,12 @@ def load_versioned_data(
 
 
 def _read_json(path: Path) -> dict[str, Any]:
-    if not path.is_file():
-        raise FileNotFoundError(f"required source artifact is missing: {path}")
-    value = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict):
-        raise ValueError(f"source artifact must contain a JSON object: {path}")
-    return value
+    try:
+        return read_json_object(path)
+    except FileNotFoundError:
+        raise FileNotFoundError(f"required source artifact is missing: {path}") from None
+    except ValueError:
+        raise ValueError(f"source artifact must contain a JSON object: {path}") from None
 
 
 def _read_optional(path: Path) -> dict[str, Any] | None:

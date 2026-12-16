@@ -3,8 +3,8 @@ from __future__ import annotations
 import io
 from uuid import uuid4
 
-from inv_trend.storage.结构化存储_v3 import UnifiedStore, CatalogPath, utcnow
-from .storage import DataLake, require_parquet, validate_v3_authority, _validated_version, _EXPECTED_VERSION_UNSET
+from inv_trend.infra.结构化存储_v3 import UnifiedStore, CatalogPath, utcnow
+from .数据湖基类 import DataLake, require_parquet, validate_v3_authority, _validated_version, _EXPECTED_VERSION_UNSET
 from inv_trend.infra.integrity import json_bytes, sha256_file
 from .models import DataLineageError
 
@@ -50,11 +50,11 @@ class DatabaseDataLake(DataLake):
             return CatalogPath(self.root/key)
         out=io.BytesIO()
         frame.to_parquet(out,index=False,engine='pyarrow',compression='zstd')
-        from inv_trend.storage.数据迁移_v3 import _stage
+        from inv_trend.infra.结构化存储_v3 import stage_of_key
         info={'rows_count':len(frame),'schema':{str(k):str(v) for k,v in frame.dtypes.items()}}
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            path=self.store.put_object(key,out.getvalue(),stage=_stage(key),info=info,db=db)
+            path=self.store.put_object(key,out.getvalue(),stage=stage_of_key(key),info=info,db=db)
             if key.startswith(('curated/','legacy/')) and '/version=' in key and key.endswith('/bars.parquet'):
                 parts=dict(x.split('=',1) for x in key.split('/') if '=' in x)
                 inst=parts['instrument'];version=parts['version'];tf=parts['timeframe']
@@ -69,7 +69,7 @@ class DatabaseDataLake(DataLake):
         return path
 
     def write_raw_payload(self,payload,provider,instrument_id,request_id,suffix='.json'):
-        from .storage import _safe
+        from .数据湖基类 import _safe
         key=f'raw/provider={provider}/instrument={_safe(instrument_id)}/request_date={utcnow()[:10]}/{request_id}{suffix}'
         return self.store.put_object(key,payload,stage='raw')
 

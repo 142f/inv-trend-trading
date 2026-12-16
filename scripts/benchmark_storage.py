@@ -66,7 +66,7 @@ def _consistency_ms(lake) -> float:
 def _v3_open_benchmark() -> dict[str, object]:
     """Measure the authoritative v3 (SQLite) open path used by audit_universe."""
 
-    from inv_trend.storage.结构化存储_v3 import UnifiedStore
+    from inv_trend.infra.结构化存储_v3 import UnifiedStore
 
     with tempfile.TemporaryDirectory() as raw:
         root = Path(raw)

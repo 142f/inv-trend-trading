@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import sqlite3
 from pathlib import Path
 
-from .模型 import digest, timeframe
+from inv_trend.core.监控模型_v1 import digest, timeframe
 
 STATUSES = ('RUNNING', 'SUCCEEDED', 'FAILED')
 SCHEMA = '''

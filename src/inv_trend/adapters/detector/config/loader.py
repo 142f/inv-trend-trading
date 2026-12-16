@@ -16,13 +16,20 @@ from inv_trend.config import (
 from ..models import AssetConfig, Market, StrategyConfig
 
 
-def _read_mapping(path: str | Path) -> dict[str, Any]:
+def _read_mapping(
+    path: str | Path,
+    *,
+    missing: str = "missing detector config",
+    invalid: str = "detector config must contain a mapping",
+) -> dict[str, Any]:
+    """Read one strict YAML mapping; shared by detector config and eligibility config."""
+
     config_path = Path(path)
     if not config_path.exists():
-        raise FileNotFoundError(f"missing detector config: {config_path}")
+        raise FileNotFoundError(f"{missing}: {config_path}")
     payload = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     if not isinstance(payload, dict):
-        raise ValueError(f"detector config must contain a mapping: {config_path}")
+        raise ValueError(f"{invalid}: {config_path}")
     return payload
 
 

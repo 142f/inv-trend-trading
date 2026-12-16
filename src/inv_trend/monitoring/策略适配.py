@@ -15,7 +15,9 @@ from inv_trend.adapters.multi_asset.strategy.engine import MultiAssetTurtleStrat
 from inv_trend.adapters.multi_asset.strategy.indicators import compute_turtle_indicators
 from inv_trend.core.突破规则 import breakout_direction
 
-from .模型 import digest, frozen, json_value, timeframe
+from inv_trend.core.监控模型_v1 import digest, frozen, json_value, timeframe
+
+__all__ = ["StrategyObservation"]
 
 
 def evidence(value: Any) -> Any:

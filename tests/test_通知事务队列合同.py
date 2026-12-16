@@ -175,7 +175,7 @@ def test_real_http_pipeline_ack_and_duplicate_decision_send_once(tmp_path):
         assert worker.run_once()['accepted']
         assert worker.run_once() is None
         # Idempotent re-commit must not reopen a delivered outbox entry.
-        from inv_trend.monitoring.模型 import StateRecord
+        from inv_trend.core.监控模型_v1 import StateRecord
         original = StateRecord('BTC', 'D1')
         outcome = transition(original, facts(close_confirmed=True))
         assert not store.commit(snap, original, outcome.after)['created']

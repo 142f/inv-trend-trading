@@ -8,6 +8,8 @@ from inv_trend.core.math_utils import finite_float as _finite
 from ..models.domain import LONG
 from ..models.order_intent import PendingOrderIntent
 
+__all__ = ["ExpiryResult"]
+
 
 @dataclass(frozen=True)
 class ExpiryResult:

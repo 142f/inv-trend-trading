@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from inv_trend.ports.daily import (
     ArtifactPublisherPort,
+    BacktestMetricsPort,
     DailyArtifactPublication,
     DailyReportRendererPort,
     DailyStateRepositoryPort,
@@ -23,6 +24,7 @@ from inv_trend.ports.daily import (
 
 __all__ = [
     "ArtifactPublisherPort",
+    "BacktestMetricsPort",
     "DailyArtifactPublication",
     "DailyReportRendererPort",
     "DailyStateRepositoryPort",

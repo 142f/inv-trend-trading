@@ -134,7 +134,13 @@ _DAILY_SCREENING_SECTION_KEYS = {
         "atr_percentile_low",
         "atr_percentile_high",
     },
-    "rating": {"a_min_score", "b_min_score", "a_min_families", "b_min_families"},
+    "rating": {
+        "a_min_score",
+        "b_min_score",
+        "a_min_families",
+        "b_min_families",
+        "require_structure_family_for_a",
+    },
 }
 _TREND_DECISION_KEYS = {"execution_grade", "eligibility_gate_enabled"}
 

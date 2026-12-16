@@ -4,7 +4,7 @@ import argparse,json,stat,tempfile,zipfile
 from pathlib import Path,PurePosixPath
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from inv_trend.storage.结构化存储_v3 import UnifiedStore,StoreError
+from inv_trend.infra.结构化存储_v3 import UnifiedStore,StoreError
 
 
 def safe_extract(path,target):

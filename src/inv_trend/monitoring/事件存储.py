@@ -9,7 +9,7 @@ import sqlite3
 
 import pandas as pd
 
-from .模型 import DecisionSnapshot, StateRecord, canonical, digest, timeframe
+from inv_trend.core.监控模型_v1 import DecisionSnapshot, StateRecord, canonical, digest, timeframe
 
 
 class StateConflictError(RuntimeError):

@@ -1,0 +1,296 @@
+schema_version: "1"
+# 参考指标契约 v1：tier=core（必选，缺失即降级为不可执行）| optional（增强，缺失仅隐藏展示）
+# role=gate（闸门，只做阻断/降级）| vote（进入 rating 家族投票）| overlay（只调整置信度）| report（仅展示/对照）
+# 设计原则：新增指标不得改变现有个股评分结果；个股默认只启用 core+overlay，vote 型新增需显式开关。
+indicators:
+  - id: turtle_channel_trend
+    name: 海龟通道趋势（既有）
+    tier: core
+    role: vote
+    definition: "收盘价突破/跌破 N 日唐奇安通道（含 0.5N 缓冲，close 触发）"
+    formula: "long = close > max(high[-N..-1]); short = close < min(low[-N..-1]); N ∈ {20,55}"
+    source: "本地计算（bars）"
+    frequency: D1
+    window: "20 / 55 交易日"
+    unit: "价格（USD）"
+    missing: "任一通道缺失 → turtle.direction=unavailable，不计票，不产生突破事件"
+    participation: "rating family 权重 2.0；A 级结构闸门（sector/index 必须至少 1 个结构族同向）"
+
+  - id: sma_stack
+    name: 均线多头/空头排列（既有）
+    tier: core
+    role: vote
+    definition: "SMA(5,10,20,55,120) 严格单调排列"
+    formula: "long = s5>s10>s20>s55>s120; short = 反向"
+    source: "本地计算"
+    frequency: D1
+    window: "5/10/20/55/120 交易日"
+    unit: USD
+    missing: "任一均线为 NaN → unavailable"
+    participation: "rating 权重 2.0"
+
+  - id: ema_trend
+    name: EMA144/169 趋势（既有）
+    tier: core
+    role: vote
+    definition: "EMA144 与 EMA169 相对位置（周线级别代理）"
+    formula: "long = EMA144 > EMA169 且已完成 bar 数 >= 169"
+    source: "本地计算"
+    frequency: D1
+    window: "144 / 169 交易日"
+    unit: USD
+    missing: "样本不足 169 → unavailable（不得用 0 填充）"
+    participation: "rating 权重 1.0"
+
+  - id: macd_12_26_9
+    name: MACD 多周期（既有）
+    tier: core
+    role: vote
+    definition: "DIF/DEA/柱状体，含 D1/D2/D5/D7 聚合口径"
+    formula: "DIF=EMA12-EMA26; DEA=EMA9(DIF); HIST=DIF-DEA；零轴方向 D1..D7 汇总"
+    source: "本地计算"
+    frequency: D1（聚合周期由 anchor 起算的完整会话组）
+    window: "12/26/9 会话（D7 组内 7 日）"
+    unit: "USD（价格差）"
+    missing: "样本 < slow+signal-1 → cross_status=unavailable"
+    participation: "rating 权重 3.0（最高权重，需保留但应披露共线性）"
+
+  - id: dmi_adx_14
+    name: DMI/ADX(14)（既有）
+    tier: core
+    role: overlay
+    definition: "趋势强度与方向确认"
+    formula: "Wilder +DI/-DI/ADX(14); confirmed = ADX >= adx_threshold"
+    source: "本地计算"
+    frequency: D1
+    window: "14 交易日"
+    unit: "无量纲（0-100）"
+    missing: "ADX/±DI 任一 NaN → status=unavailable, confirmed=false"
+    participation: "同向且 ADX>=阈值 → score +1（overlay，不计家族）"
+
+  - id: atr_percentile
+    name: ATR% 分位（既有）
+    tier: core
+    role: overlay
+    definition: "ATR(14)/close 的 120 日经验分位（中位秩，含并列半权）"
+    formula: "pct = (rank_avg - 0.5)/count，窗口 120"
+    source: "本地计算"
+    frequency: D1
+    window: "120 交易日"
+    unit: "分位（0-1）"
+    missing: "窗口不足 120 → NaN → volatility.state=unavailable"
+    participation: "0.10-0.90 → +1；否则 -1（overlay）"
+
+  - id: relative_volume
+    name: 相对成交量（既有）
+    tier: core
+    role: overlay
+    definition: "当日成交量 / 前 20 日均量（滞后 1 日，避免用当日均量）"
+    formula: "vol_t / mean(vol[t-20..t-1])"
+    source: "本地计算"
+    frequency: D1
+    window: "20 交易日"
+    unit: "倍（无量纲）"
+    missing: "均量为 0/NaN → NaN → confirmed=false"
+    participation: ">=1.5 → +1（overlay）；ETF 拆股日需先校正"
+    note: "指数现金序列无成交量，故指数一律用 ETF 载体"
+
+  - id: rs_vs_spy
+    name: 相对强度 RS(SPY)（新增，必选）
+    tier: core
+    role: gate
+    definition: "标的相对标普 500 的超额趋势，用于行业轮动方向过滤"
+    formula: "RS_t = close_t / SPY_t; mom_k = RS_t/RS_{t-k}-1, k∈{21,63,126}; rs_score = 0.5*rank(mom63)+0.3*rank(mom126)+0.2*rank(mom21)（横截面分位，0-1）"
+    source: "本地计算（bars + SPY bars）"
+    frequency: D1
+    window: "21/63/126 交易日"
+    unit: "分位（0-1）"
+    missing: "SPY 或标的当日缺失 → 该日 RS=NaN，不参与横截面排名；连续缺失 >5 日 → 该标的 gate=unavailable"
+    participation: "sector 多头要求 rs_score >= 0.5，空头 <= 0.5；index 不启用（避免自相关）"
+
+  - id: breadth_core
+    name: 市场宽度核心集（新增，必选）
+    tier: core
+    role: gate
+    definition: "universe 内趋势参与度：SMA20/SMA50/SMA200 上方占比、MACD 多头占比、ADX>=25 占比"
+    formula: "pct_x = count(valid_x and cond) / count(valid_x)；分母按指标各自有效样本"
+    source: "本地计算（universe 聚合）"
+    frequency: D1（收盘后一次）
+    window: "当日 + 20 日变化"
+    unit: "百分比（0-100）"
+    missing: "有效样本 < 60% universe → breadth.status=degraded，闸门不生效并标注"
+    participation: "risk-on 闸门：breadth_sma50 < 35% 时禁止新多头（sector/index 均适用）；> 65% 时禁止新空头"
+
+  - id: realized_vol_and_vix
+    name: 已实现波动率与 VIX 状态（新增，必选）
+    tier: core
+    role: overlay
+    definition: "20 日年化已实现波动 + VIX 水平分位"
+    formula: "rv20 = stdev(ln(C_t/C_{t-1}), 20) * sqrt(252); vix_pct = 252 日分位(VIX)"
+    source: "本地计算（bars）；VIX 来自 ^VIX（yahoo_chart，仅作状态量）"
+    frequency: D1
+    window: "20 / 252 交易日"
+    unit: "%（年化）/ 分位"
+    missing: "VIX 缺失 → 仅用 rv20，state 标注 vix_unavailable；rv20 缺失 → unavailable"
+    participation: "vix_pct > 0.90 → 仓位系数 0.5 且 A 级降为 B（overlay，不改评分）"
+
+  - id: dollar_volume_adv
+    name: 成交额与 ADV（新增，必选）
+    tier: core
+    role: gate
+    definition: "20 日中位成交额（USD），用于流动性资格与成本分层"
+    formula: "adv20 = median(close_t * volume_t, 20)"
+    source: "本地计算"
+    frequency: D1
+    window: "20 交易日"
+    unit: "USD/日"
+    missing: "volume 缺失 → NaN；资格校验 liquidity.status=unavailable 并阻断"
+    participation: "资格闸门：sector >= 20M，index >= 100M；同时决定 cost_bps 分层"
+
+  - id: mfi_obv
+    name: 资金流 MFI(14) / OBV 斜率（新增，必选）
+    tier: core
+    role: overlay
+    definition: "量价资金流强弱"
+    formula: "MFI = 100 - 100/(1+ sum(典型价上涨日资金)/sum(下跌日资金)), 14 日; OBV = cumsum(sign(ΔC)*V); obv_slope = (OBV_t-OBV_{t-20})/mean(V,20)/20"
+    source: "本地计算"
+    frequency: D1
+    window: "14 / 20 交易日"
+    unit: "0-100 / 无量纲"
+    missing: "成交量缺失 → MFI/OBV 均 unavailable（不得用 0 代替）"
+    participation: "仅 overlay：MFI 与方向同侧且 >50/<50 → 置信度 +0.05（不改 grade）"
+
+  - id: index_valuation
+    # 勘误(v2)：原标 core 与 role=report、missing「仅展示 unavailable」自相矛盾，
+    # 且外部估值源尚未落地；按契约头「core 缺失即不可执行」会让检测整体降级。
+    name: 指数/行业估值（新增，可选增强，仅 index+sector）
+    tier: optional
+    role: report
+    definition: "滚动市盈率、股息率、盈利收益率与 10Y 利差"
+    formula: "EY = 1/PE_ttm; spread = EY - US10Y; div_yield = 过去 12 个月分红/价格"
+    source: "外部（成分加权，见数据源说明）；ETF 层面用基金披露的 P/E、P/B、股息率"
+    frequency: 周频（周一更新）；D1 对齐时前向填充，最多 5 个交易日
+    window: "当前值 + 5 年分位"
+    unit: "倍 / %"
+    missing: "缺失 → 仅展示 unavailable，不参与闸门；连续缺失 >10 交易日 → 标记数据源降级"
+    participation: "report + 风险标注（PE 分位 >0.90 时在结论中提示估值风险，不改 grade）"
+
+  - id: rates_and_dollar
+    name: 利率与美元（新增，必选）
+    tier: core
+    role: overlay
+    # 勘误(v2)：原 slope=y10-y2 需要 2 年期收益率，但 source 无 2Y 符号（Yahoo 也无稳定官方 2Y 指数），
+    # 公式不可计算。改用已声明的 ^FVX(5Y) 作代理期限斜率，并同步更正定义与单位说明。
+    definition: "US10Y、10Y-5Y 代理期限斜率（非经典 10Y-2Y）、DXY 20 日动量"
+    formula: "y10 = ^TNX/10（百分点）; y5 = ^FVX/10; slope = y10 - y5; dxy_mom20 = DXY_t/DXY_{t-20}-1"
+    source: "yahoo_chart（^TNX, ^FVX, ^IRX/^TYX, DX-Y.NYB）"
+    frequency: D1
+    window: "20 / 60 交易日"
+    unit: "% / 百分点 / %"
+    missing: "任一缺失 → 该分量 unavailable，其余照常；不阻断信号"
+    participation: "overlay：y10 20 日上行 > 25bp 且 DXY 动量 > +2% → 对利率敏感板块（XLU/XLRE/XLF）置信度 -0.05"
+
+  # ---------------- 可选增强 ----------------
+  - id: sector_rotation_rank
+    name: 行业轮动排名（可选）
+    tier: optional
+    role: report
+    definition: "11 板块 RS 横截面排名及其 20 日变化"
+    formula: "rank(rs_score) 1..11; rank_delta = rank_t - rank_{t-20}"
+    source: "本地计算"
+    frequency: D1
+    window: "20 交易日"
+    unit: "名次"
+    missing: "板块缺失 → 该板块不参与排名，名次按有效集合重排并标注"
+    participation: "report + 组合层选择（只做多 RS 前 4 名），不改单元评分"
+
+  - id: correlation_to_spy
+    name: 与 SPY 的滚动相关性（可选）
+    tier: optional
+    role: overlay
+    definition: "60 日收益率相关系数与 beta"
+    formula: "corr(r_i, r_spy, 60); beta = cov/var"
+    source: "本地计算"
+    frequency: D1
+    window: "60 交易日"
+    unit: "无量纲 / beta"
+    missing: "重叠样本 < 40 → unavailable"
+    participation: "overlay：corr > 0.85 时组合层同向敞口折半"
+
+  - id: credit_spread_proxy
+    name: 信用利差代理 HYG/LQD（可选）
+    tier: optional
+    role: overlay
+    definition: "高收益对投资级的相对价格，风险偏好代理"
+    formula: "ratio = HYG/LQD; mom20 = ratio_t/ratio_{t-20}-1"
+    source: "yahoo_chart（HYG, LQD）"
+    frequency: D1
+    window: "20 交易日"
+    unit: "%"
+    missing: "任一缺失 → unavailable"
+    participation: "overlay：risk-off（mom20 < -2%）时禁止新多头"
+
+  - id: ad_line
+    name: 腾落线 AD Line（可选）
+    tier: optional
+    role: report
+    definition: "universe 内上涨家数-下跌家数累计"
+    formula: "AD_t = AD_{t-1} + (#up - #down); ad_slope20 = (AD_t-AD_{t-20})/universe_size"
+    source: "本地计算"
+    frequency: D1
+    window: "20 交易日"
+    unit: "家数 / 比例"
+    missing: "当日有效样本 < 80% → 不计入"
+    participation: "report；用于宽度背离提示"
+
+  - id: new_high_low
+    name: 52 周新高/新低占比（可选）
+    tier: optional
+    role: report
+    definition: "universe 内创 252 日新高与新低的比例"
+    formula: "count(close = max(close,252))/N - count(close = min(close,252))/N"
+    source: "本地计算"
+    frequency: D1
+    window: "252 交易日"
+    unit: "百分比"
+    missing: "样本 <252 日的新标的自动排除并计数"
+    participation: "report"
+
+  - id: top10_concentration
+    name: 成分集中度（可选）
+    tier: optional
+    role: report
+    definition: "指数前 10 大权重合计（ETF 披露）"
+    formula: "sum(w_i, i<=10)"
+    source: "基金官方持仓 CSV（HoldingsCsvProvider 已有）"
+    frequency: 月频
+    window: "当前 + 12 个月变化"
+    unit: "%"
+    missing: "缺失 → unavailable，不参与判断"
+    participation: "report（集中度 >35% 时提示指数代表性风险）"
+
+  - id: earnings_revision_breadth
+    name: 盈利修正广度（可选）
+    tier: optional
+    role: report
+    definition: "上调/下调 EPS 预期的分析师比例"
+    formula: "(up - down)/(up + down)"
+    source: "外部付费源（待定），无源时禁用"
+    frequency: 周频
+    window: "4 周"
+    unit: "比例（-1..1）"
+    missing: "无数据源 → 该指标整体禁用（配置开关关闭）"
+    participation: "report"
+
+  - id: put_call_skew
+    name: 期权偏斜（可选）
+    tier: optional
+    role: overlay
+    definition: "25-delta put/call 隐含波动率差或 CBOE SKEW"
+    formula: "skew = IV_put25 - IV_call25"
+    source: "外部（CBOE），无源时禁用"
+    frequency: D1
+    window: "20 日分位"
+    unit: "波动率点"
+    missing: "无源 → 禁用"
+    participation: "overlay：分位 > 0.9 时置信度 -0.05"

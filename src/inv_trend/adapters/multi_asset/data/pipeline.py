@@ -13,6 +13,8 @@ from .loader import load_local_csv
 from .normalizer import MULTI_ASSET_BAR_COLUMNS, normalize_ohlcv_frame
 from .validator import validate_alignment, validate_ohlcv_frame
 
+__all__ = ["DataQualityReport"]
+
 
 PRICE_COLUMNS = ["open", "high", "low", "close"]
 

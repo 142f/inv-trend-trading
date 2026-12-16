@@ -23,6 +23,20 @@ DB_RELATIVE = V3_AUTHORITY_PATH
 STAGES = ('raw', 'processed', 'features/indicators', 'signals', 'backtests', 'reports', 'metadata')
 
 
+def stage_of_key(key: str) -> str:
+    """Map a logical key's first path segment to the lake stage it belongs to."""
+    first = key.split('/')[0]
+    if first == 'raw':
+        return 'raw'
+    if first in ('curated', 'normalized', 'legacy', 'quarantine', 'reviews'):
+        return 'processed'
+    if first == 'features':
+        return 'features'
+    if first in ('signals', 'backtests', 'reports'):
+        return first
+    return 'metadata'
+
+
 class StoreError(RuntimeError):
     pass
 
@@ -390,6 +404,14 @@ class UnifiedStore:
                 'documents':self.rows('SELECT count(*) n FROM documents')[0]['n'],'integrity':integrity}
 
 
+# 结果表目录查询：放在低层模块，避免 CatalogPath 反向依赖 研究结果_v3。
+def result_table_exists(store, folder, name):
+    """是否已在该逻辑目录下登记同名结果表。"""
+    return bool(store.rows(
+        'SELECT 1 FROM result_tables t JOIN result_runs r USING(run_id) '
+        'WHERE r.logical_path=? AND t.table_name=?',(store.key(folder),name)))
+
+
 # 只读旧路径适配器：文档由数据库提供，Parquet 映射到真实文件，绝不恢复散落 JSON。
 # 业务代码应优先调用 UnifiedStore；此适配器仅维持 v2 的 Path 读取合同。
 class CatalogPath(type(Path())):
@@ -458,9 +480,8 @@ class CatalogPath(type(Path())):
         if store.rows('SELECT 1 FROM documents WHERE logical_path=? UNION ALL SELECT 1 FROM data_aliases WHERE logical_path=? LIMIT 1',(key,key)):
             return True
         if key.endswith(('.csv.gz', '.csv')):
-            from .研究结果_v3 import ResultRepository
             p=PurePosixPath(key)
-            return ResultRepository(store).has_table(p.parent,p.name.removesuffix('.csv.gz').removesuffix('.csv'))
+            return result_table_exists(store,p.parent,p.name.removesuffix('.csv.gz').removesuffix('.csv'))
         if key.split('/')[0] in ('manifests','dataset_manifests','quality_reports','ingestion_reports','reviews','normalized','curated'):
             return False
         return store.physical(key).exists()

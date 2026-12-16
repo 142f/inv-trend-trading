@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from inv_trend.infra.文件操作 import atomic_copy, atomic_write
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 from inv_trend.storage.研究结果_v3 import ResultRepository
 
 

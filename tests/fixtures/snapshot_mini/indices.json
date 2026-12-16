@@ -1,0 +1,23 @@
+{
+  "as_of": "2026-11-17",
+  "rows": [
+    {
+      "market": "A",
+      "symbol": "SH000001",
+      "name": "上证指数",
+      "close": 3584.58,
+      "change": -18,
+      "change_pct": -0.5,
+      "open": 3602,
+      "high": 3605,
+      "low": 3580,
+      "prev_close": 3602.58,
+      "volume": 310000000,
+      "turnover": 420000000000,
+      "currency": "CNY",
+      "price_digits": 2,
+      "as_of": "2026-11-17",
+      "source": "eastmoney"
+    }
+  ]
+}

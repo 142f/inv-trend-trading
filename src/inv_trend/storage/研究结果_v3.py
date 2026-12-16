@@ -6,8 +6,8 @@ from pathlib import Path
 import zlib
 import pandas as pd
 import math
-from .结构化存储_v3 import UnifiedStore, CatalogPath, DB_RELATIVE, canonical, digest, utcnow, StoreError
-from .阶段制品 import encode_frame, decode_frame
+from inv_trend.infra.结构化存储_v3 import UnifiedStore, CatalogPath, DB_RELATIVE, canonical, digest, utcnow, result_table_exists, StoreError
+from .帧编解码 import encode_frame, decode_frame
 
 
 def store_for(path):
@@ -128,7 +128,7 @@ class ResultRepository:
         return frame
 
     def has_table(self,folder,name):
-        return bool(self.store.rows('SELECT 1 FROM result_tables t JOIN result_runs r USING(run_id) WHERE r.logical_path=? AND t.table_name=?',(self.store.key(folder),name)))
+        return result_table_exists(self.store,folder,name)
 
     def validate(self,prefix=None):
         if prefix:

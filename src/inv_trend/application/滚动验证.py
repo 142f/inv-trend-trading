@@ -24,8 +24,8 @@ from inv_trend.adapters.multi_asset.backtest.runner import TurtleBacktester
 from inv_trend.application.滚动评估 import summarize, daily_returns
 
 
-def load_data(root, config):
-    from inv_trend.storage.结构化存储_v3 import UnifiedStore, DB_RELATIVE
+def _load_data(root, config):
+    from inv_trend.infra.结构化存储_v3 import UnifiedStore, DB_RELATIVE
     from inv_trend.storage.研究结果_v3 import load_market_frame
     data_root = Path(root) / 'data'
     if (data_root / DB_RELATIVE).is_file():
@@ -73,7 +73,7 @@ def prefix(data, cutoff, start=None, warmup=None):
     return out
 
 
-def specs_for(data, config, candidate, cost_multiple=1.):
+def _specs_for(data, config, candidate, cost_multiple=1.):
     specs = {}
     for symbol in data:
         params = dict(config['specs'][symbol])
@@ -87,15 +87,15 @@ def specs_for(data, config, candidate, cost_multiple=1.):
     return specs
 
 
-def cash_candidate(base):
+def _cash_candidate(base):
     return {**base, 'id':'现金','name':'训练门槛未通过，保持现金',
             'rules':{**base['rules'],'fast_system_enabled':False,'slow_system_enabled':False},
             'take_profit_n':0.,'spec_overrides':{}}
 
 
-def simulate(data, config, candidate, start, end, *, schedule=None, cost_multiple=1., delay=1):
+def _simulate(data, config, candidate, start, end, *, schedule=None, cost_multiple=1., delay=1):
     scoped = prefix(data, end, start, config['windows']['warmup_bars'])
-    specs = specs_for(scoped, config, candidate, cost_multiple)
+    specs = _specs_for(scoped, config, candidate, cost_multiple)
     rules = TurtleRules(**candidate['rules'])
     execution = ExecutionPolicy(**config['execution'])
     started = time.perf_counter()
@@ -144,7 +144,7 @@ def train_candidates(data, config, window, candidates, output):
         for i, (start,end) in enumerate(zip(ends[:-1],ends[1:]),1):
             # 日线的内层分割边界取UTC午夜，固定规则而非收益择时。
             start,end = start.normalize(),end.normalize()
-            result,metric,seconds = simulate(train_data,config,candidate,start,end)
+            result,metric,seconds = _simulate(train_data,config,candidate,start,end)
             meta = dict(scope='TRAIN_ONLY',candidate_id=candidate['id'],parameters=candidate,
                 window_id=window.window_id,train_start=start.isoformat(),train_end=end.isoformat(),
                 data_version=config['dataset_sha256'],metrics=metric,seconds=seconds)
@@ -155,7 +155,7 @@ def train_candidates(data, config, window, candidates, output):
     return records
 
 
-def fold_metrics(result, windows):
+def _fold_metrics(result, windows):
     rows = []
     eq = result.equity_curve
     for window in windows:
@@ -183,7 +183,7 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
                  framework_label=None, skip_stress=False):
     from inv_trend.storage.研究结果_v3 import research_path
     root=Path(root).resolve()
-    from inv_trend.storage.结构化存储_v3 import DB_RELATIVE
+    from inv_trend.infra.结构化存储_v3 import DB_RELATIVE
     target=Path(output).resolve()
     if (root/'data'/DB_RELATIVE).is_file() and root/'data' not in target.parents:
         raise ValueError('v3长期研究结果必须写入 data/backtests；使用 scripts/结构化研究_v3.py')
@@ -201,11 +201,11 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
     if iterations is not None:steps=steps[:iterations]
     if output.exists(): raise FileExistsError('输出目录已存在，拒绝覆盖或混合旧实验')
     output.mkdir(parents=True)
-    code_hash=source_digest(root)
+    code_hash=_source_digest(root)
     identity=dict(protocol=config,source_sha256=code_hash,python=platform.python_version(),
                   numpy=np.__version__,pandas=pd.__version__,framework_label=framework_label)
     immutable_json(output/'实验协议冻结.json',identity)
-    data=load_data(root,config)
+    data=_load_data(root,config)
     from inv_trend.application.数据认证 import environment_status, assess_data
     immutable_json(output/'环境核验.json',environment_status())
     immutable_json(output/'数据审计.json',assess_data(data,config))
@@ -217,7 +217,7 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
         print(json.dumps({'阶段':'训练完成','窗口':window.window_id,'候选':len(candidates)},ensure_ascii=False),flush=True)
     immutable_json(output/'完整训练摘要.json',training)
     results=[]
-    cash=cash_candidate(candidates[0]);candidate_map={x['id']:x for x in candidates};candidate_map['现金']=cash
+    cash=_cash_candidate(candidates[0]);candidate_map={x['id']:x for x in candidates};candidate_map['现金']=cash
     for step in steps:
         locks=[];schedule=[]
         for window in windows:
@@ -227,7 +227,7 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
             c=candidate_map[selected]
             entry=dict(effective_at=window.test_start,trained_through=window.train_end,
                        rules=c['rules'],candidate_id=c['id'],take_profit_n=c['take_profit_n'],
-                       specs=specs_for(data,config,c))
+                       specs=_specs_for(data,config,c))
             schedule.append(entry)
             lock=dict(iteration=step['id'],**window.as_dict(),candidate_id=selected,
                 parameters=c,ranking=ranks,train_records_sha256=digest(training[window.window_id]),
@@ -236,9 +236,9 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
             # 冻结文件先于任何本轮外层执行；每个选择仅绑定该窗口可见训练前缀。
             immutable_json(output/'参数锁定'/step['id']/(window.window_id+'.json'),lock)
             locks.append(lock)
-        result,metrics,seconds=simulate(data,config,candidates[0],windows[0].test_start,
+        result,metrics,seconds=_simulate(data,config,candidates[0],windows[0].test_start,
             windows[-1].test_end_exclusive,schedule=schedule)
-        folds=fold_metrics(result,windows)
+        folds=_fold_metrics(result,windows)
         metrics['positive_fold_ratio']=float(np.mean([x['metrics']['total_return']>0 for x in folds]))
         metrics['selection_change_ratio']=float(np.mean([a['candidate_id']!=b['candidate_id'] for a,b in zip(locks[:-1],locks[1:])]))
         metrics['cash_window_count']=sum(x['candidate_id']=='现金' for x in locks)
@@ -269,10 +269,10 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
             stressed_schedule=[]
             for entry in schedule:
                 c=candidate_map[entry['candidate_id']]
-                stressed_schedule.append({**entry,'specs':specs_for(data,config,c,scenario['cost_multiple'])})
-            rr,mm,ss=simulate(data,config,candidates[0],windows[0].test_start,windows[-1].test_end_exclusive,
+                stressed_schedule.append({**entry,'specs':_specs_for(data,config,c,scenario['cost_multiple'])})
+            rr,mm,ss=_simulate(data,config,candidates[0],windows[0].test_start,windows[-1].test_end_exclusive,
                 schedule=stressed_schedule,cost_multiple=scenario['cost_multiple'],delay=scenario['delay'])
-            record=dict(scenario=scenario,metrics=mm,seconds=ss,folds=fold_metrics(rr,windows),
+            record=dict(scenario=scenario,metrics=mm,seconds=ss,folds=_fold_metrics(rr,windows),
                         policy_retrained=False,selection_locks_reused=True)
             write_run(output/'压力证据'/scenario['name'],rr,record);stress.append(record)
         immutable_json(output/'压力摘要.json',stress)
@@ -291,7 +291,7 @@ def run_research(root, output, *, iterations=None, candidate_limit=None, executi
     return results
 
 
-def source_digest(root):
+def _source_digest(root):
     root=Path(root)
     h=hashlib.sha256()
     for path in sorted((root/'src').rglob('*.py')):

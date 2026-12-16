@@ -73,7 +73,7 @@ def _receipt(identity, count, files):
 def _verify_database_research(store, directory):
     """Verify v3's authoritative documents and result tables without CSV exports."""
     from .研究结果_v3 import ResultRepository
-    from .结构化存储_v3 import CatalogPath, StoreError
+    from inv_trend.infra.结构化存储_v3 import CatalogPath, StoreError
 
     prefix = store.key(directory).rstrip("/") + "/"
     root = CatalogPath(store.root / prefix)

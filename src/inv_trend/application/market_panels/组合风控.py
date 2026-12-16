@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
+from inv_trend.core.math_utils import finite_float
+
 DEFAULT_CAPS: dict[str, float] = {
     "max_total_1n_risk_pct": 0.12,
     "max_direction_1n_risk_pct": 0.08,
@@ -30,10 +32,10 @@ def _mapping(value: Any) -> Mapping[str, Any]:
 
 
 def _number(value: Any) -> float | None:
+    # 只有真正的数字类型才参与风控计算；finiteness 复用 core.math_utils.finite_float。
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    number = float(value)
-    return number if number == number and abs(number) != float("inf") else None
+    return finite_float(value)
 
 
 def _direction(row: Mapping[str, Any]) -> str | None:
@@ -152,8 +154,13 @@ def allocate_portfolio(
         price = _number(row.get("close"))
         stop = _number(_mapping(decision.get("stops")).get(side))
         desired = _number(_mapping(decision.get("suggested_qty")).get(side))
-        if price is None or price <= 0 or stop is None or desired is None or desired <= 0:
+        if price is None or price <= 0 or stop is None or desired is None:
             summary["skipped"].append({"symbol": symbol, "side": side, "reason": "缺少价格/止损/股数"})
+            continue
+        if desired <= 0:
+            scale = _number(_mapping(decision.get("sizing")).get("state_scale"))
+            reason = "市场状态不适用（系数 0）" if scale == 0.0 else "股数不足 1 股"
+            summary["skipped"].append({"symbol": symbol, "side": side, "reason": reason})
             continue
         risk_per_share = abs(price - stop)
         if risk_per_share <= 0:
@@ -226,3 +233,107 @@ def allocate_portfolio(
     totals["long"]["risk_amount"] = round(totals["long"]["risk_amount"], 2)
     totals["short"]["risk_amount"] = round(totals["short"]["risk_amount"], 2)
     return summary
+
+
+# Row status kinds.  The decision desk renders one empty state per kind, and the
+# kind is decided here from data (never inferred in JavaScript).
+STATUS_NO_DATA = "no_data"
+STATUS_NOT_TRIGGERED = "not_triggered"
+STATUS_NOT_APPLICABLE = "not_applicable"
+STATUS_RISK_BLOCKED = "risk_blocked"
+STATUS_EXECUTABLE = "executable"
+
+
+def apply_market_cap(rows: Iterable[Mapping[str, Any]], gate: Any) -> list[dict]:
+    """Return copies of the rows with the market gate applied to every side.
+
+    The per-symbol quantity is recomputed from the base quantity and the capped
+    side scale, so the allocator and the page keep reading one number.  The
+    pre-gate scales are retained for audit.
+    """
+
+    cap = float(getattr(gate, "cap_scale", 1.0))
+    capped_rows: list[dict] = []
+    for row in rows:
+        copied = dict(row)
+        decision = copied.get("decision")
+        if isinstance(decision, Mapping):
+            decision = dict(decision)
+            sizing = decision.get("sizing")
+            if isinstance(sizing, Mapping):
+                sizing = dict(sizing)
+                scales = dict(sizing.get("side_scale") or {})
+                capped_scales = {
+                    side: min(float(value), cap) for side, value in scales.items()
+                }
+                base_qty = sizing.get("base_qty") or {}
+                adjusted = {
+                    side: int(float(base_qty.get(side) or 0) * capped_scales.get(side, 0.0))
+                    for side in ("long", "short")
+                }
+                sizing["side_scale_before_market"] = scales
+                sizing["side_scale"] = capped_scales
+                sizing["market_cap"] = round(cap, 4)
+                sizing["adjusted_qty"] = adjusted
+                decision["sizing"] = sizing
+                decision["suggested_qty"] = adjusted
+            copied["decision"] = decision
+        capped_rows.append(copied)
+    return capped_rows
+
+
+
+def _market_scaled_to_zero(sizing: Mapping[str, Any], regime: Mapping[str, Any]) -> bool:
+    """True when the market gate (not the symbol state) zeroed an otherwise usable row."""
+
+    if regime.get("applicable") is not True:
+        return False
+    scales = [float(value) for value in (sizing.get("side_scale") or {}).values()]
+    return bool(scales) and max(scales) == 0.0 and _number(sizing.get("market_cap")) is not None
+
+def classify_row_status(
+    rows: Iterable[Mapping[str, Any]], portfolio: Mapping[str, Any] | None
+) -> dict[str, str]:
+    """Classify every row into one of the four empty-state kinds plus executable.
+
+    The order matters: missing data outranks everything, a zero state scale is
+    "not applicable" rather than "blocked", and only rows that the allocator
+    trimmed or dropped count as risk-blocked.
+    """
+
+    plan = portfolio or {}
+    skipped = {
+        str(item.get("symbol"))
+        for item in plan.get("skipped") or []
+        if isinstance(item, Mapping)
+    }
+    excluded: dict[str, str] = {}
+    for item in plan.get("excluded") or []:
+        if isinstance(item, Mapping):
+            excluded[str(item.get("symbol"))] = str(item.get("reason") or "")
+
+    status: dict[str, str] = {}
+    for row in rows:
+        symbol = str(row.get("symbol") or "")
+        decision = _mapping(row.get("decision"))
+        regime = _mapping(decision.get("regime"))
+        sizing = _mapping(decision.get("sizing"))
+        triggered, _ = _triggered_distance(row, _direction(row) or "long")
+        excluded_reason = excluded.get(symbol, "")
+        if not decision or not regime or row.get("warmup_ok") is False or "预热不足" in excluded_reason:
+            status[symbol] = STATUS_NO_DATA
+        elif _number(sizing.get("state_scale")) == 0.0 or regime.get("applicable") is False:
+            status[symbol] = STATUS_NOT_APPLICABLE
+        elif "无方向" in excluded_reason:
+            status[symbol] = STATUS_NOT_APPLICABLE
+        elif _market_scaled_to_zero(sizing, regime):
+            status[symbol] = STATUS_RISK_BLOCKED
+        elif symbol in skipped or (
+            symbol in excluded and "未触发" not in excluded_reason
+        ):
+            status[symbol] = STATUS_RISK_BLOCKED
+        elif not triggered:
+            status[symbol] = STATUS_NOT_TRIGGERED
+        else:
+            status[symbol] = STATUS_EXECUTABLE
+    return status

@@ -77,6 +77,7 @@ research-stages --data data report --study-id 本地滚动验证_v4 --output 本
 - [修改说明](artifacts/history/docs/修改说明_v1.md)：逐文件修改、原因、兼容性及删除清单。
 - [数据库定义](docs/阶段数据库定义_v1.sql)：原库内14张增量表的实际DDL。
 - [研究方法依据](docs/研究方法依据_v1.md)：原始研究来源及与本轮实现的差异。
+- [检测范围扩展与审查](artifacts/history/docs/检测范围扩展与审查_v1.md)：行业/指数检测范围、参考指标、数据源与指标校验方案（含14标的与指标契约）。
 
 长期权威为 `data/metadata/研究目录_v3.sqlite3`；行情对象在既有raw/processed区；信号、实验、回测与评审进入数据库。HTML及验收证据文件是只读导出，不是Stage间的交换协议。
 

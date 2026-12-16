@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Any, Iterable, Mapping, Protocol
 
 from .explanations import ConditionEvaluation
 
@@ -186,7 +188,126 @@ def _relative_position(actual: Any, operator: str, reference: Any) -> str:
     return "equal"
 
 
+DECISION_ACTIONS = frozenset({"WAIT", "NEUTRAL", "ENTER_LONG", "ENTER_SHORT"})
+
+
+@dataclass(frozen=True)
+class DecisionRuleHit:
+    """One explainable policy hit from a pluggable decision rule.
+
+    ``action`` is optional: a rule that only wants to add evidence leaves it
+    unset and the base decision stands.  When it is set, the decision service
+    may apply it as an explicit, auditable override.
+    """
+
+    rule_id: str
+    rationale: str
+    confidence: float = 0.0
+    action: str | None = None
+    evidence: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not str(self.rule_id).strip():
+            raise ValueError("decision rule hit requires a non-empty rule_id")
+        confidence = float(self.confidence)
+        if not 0.0 <= confidence <= 1.0:
+            raise ValueError("decision rule confidence must be within [0, 1]")
+        object.__setattr__(self, "confidence", confidence)
+        object.__setattr__(self, "evidence", MappingProxyType(dict(self.evidence)))
+        if self.action is not None:
+            action = str(self.action).strip().upper()
+            if action not in DECISION_ACTIONS:
+                raise ValueError(
+                    f"unsupported decision action: {self.action!r}; "
+                    f"expected one of {', '.join(sorted(DECISION_ACTIONS))}"
+                )
+            object.__setattr__(self, "action", action)
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "rule_id": self.rule_id,
+            "rationale": self.rationale,
+            "confidence": self.confidence,
+            "evidence": dict(self.evidence),
+        }
+        if self.action is not None:
+            payload["action"] = self.action
+        return payload
+
+
+class DecisionRule(Protocol):
+    """Extension point for new decision rules.
+
+    Implementations live outside the core service and receive only the
+    read-only evidence snapshot assembled by the decision stage, so adding a
+    rule never requires editing or re-testing the base truth table.
+    """
+
+    rule_id: str
+    priority: int
+
+    def evaluate(self, snapshot: Mapping[str, Any]) -> DecisionRuleHit | None:
+        """Return a hit, or ``None`` when the rule does not apply."""
+
+
+class DecisionPolicyRegistry:
+    """Deterministic registry ordered by priority then rule id.
+
+    The registry is empty by default.  A deployment opts in by constructing
+    it with plugins; duplicate ids and malformed hits fail fast before any
+    decision is persisted.
+    """
+
+    def __init__(self, rules: Iterable[DecisionRule] = ()) -> None:
+        self._rules: dict[str, DecisionRule] = {}
+        for rule in rules:
+            self.register(rule)
+
+    @property
+    def rule_ids(self) -> tuple[str, ...]:
+        return tuple(rule.rule_id for rule in self._ordered())
+
+    def register(self, rule: DecisionRule) -> None:
+        rule_id = str(getattr(rule, "rule_id", "")).strip()
+        if not rule_id:
+            raise ValueError("decision rule requires a non-empty rule_id")
+        if rule_id in self._rules:
+            raise ValueError(f"duplicate decision rule: {rule_id}")
+        priority = getattr(rule, "priority", 0)
+        if not isinstance(priority, int) or isinstance(priority, bool):
+            raise ValueError(f"decision rule {rule_id} priority must be an integer")
+        self._rules[rule_id] = rule
+
+    def evaluate(self, snapshot: Mapping[str, Any]) -> tuple[DecisionRuleHit, ...]:
+        frozen = MappingProxyType(dict(snapshot))
+        hits: list[DecisionRuleHit] = []
+        for rule in self._ordered():
+            hit = rule.evaluate(frozen)
+            if hit is None:
+                continue
+            if hit.rule_id != rule.rule_id:
+                raise ValueError(
+                    f"decision rule {rule.rule_id} returned hit for {hit.rule_id}"
+                )
+            hits.append(hit)
+        return tuple(hits)
+
+    def first_action(self, snapshot: Mapping[str, Any]) -> DecisionRuleHit | None:
+        return next((hit for hit in self.evaluate(snapshot) if hit.action), None)
+
+    def _ordered(self) -> tuple[DecisionRule, ...]:
+        return tuple(
+            sorted(
+                self._rules.values(),
+                key=lambda rule: (-int(getattr(rule, "priority", 0)), str(rule.rule_id)),
+            )
+        )
+
 __all__ = [
+    "DECISION_ACTIONS",
+    "DecisionPolicyRegistry",
+    "DecisionRule",
+    "DecisionRuleHit",
     "SUPPORTED_OPERATORS",
     "UnsupportedOperatorError",
     "boolean_condition",

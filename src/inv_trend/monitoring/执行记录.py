@@ -13,7 +13,7 @@ from inv_trend.infra.locking import _owner_process_state
 from inv_trend.observability.脱敏 import redact
 
 from .事件存储 import EventStore
-from .模型 import canonical, timeframe, timestamp
+from inv_trend.core.监控模型_v1 import canonical, timeframe, timestamp
 
 
 class RuntimeLedger:

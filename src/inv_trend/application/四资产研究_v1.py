@@ -36,13 +36,13 @@ def windows():
                  oos_end=f"{y+1}-01-01T00:00:00+00:00") for y in range(2021, 2026)]
 
 
-def training_score(metrics):
+def _training_score(metrics):
     if metrics.get("Sharpe") is None or metrics["MDD"] > .40:
         return -1e6
     return metrics["Sharpe"] - 2 * metrics["MDD"]
 
 
-def stressed(candidate, scenario):
+def _stressed(candidate, scenario):
     costs = candidate.costs
     if scenario == "fees_x2":
         costs = replace(costs, fee_bps=costs.fee_bps * 2)
@@ -123,9 +123,9 @@ def run_research(study_id, *, data_root="data", mode="FORMAL", evidence=None):
                 eligible = [(c, m) for c, m, status, _ in trial_rows if c.family == family and status == "COMPLETE"]
                 if not eligible:
                     raise ValueError(f"no evaluable training candidate: {family}")
-                candidate, metrics = sorted(eligible, key=lambda x: (-training_score(x[1]), x[0].id))[0]
+                candidate, metrics = sorted(eligible, key=lambda x: (-_training_score(x[1]), x[0].id))[0]
                 selected[family] = candidate
-                lock_ids[family] = repo.lock(study_id, win, family, candidate, training_score(metrics), bundle.version, version)
+                lock_ids[family] = repo.lock(study_id, win, family, candidate, _training_score(metrics), bundle.version, version)
                 # Explicit one-axis neighborhood, all on TRAIN; no OOS-guided reselection.
                 neighbors = []
                 for look in (60, 70, 80, 90, 100):
@@ -151,7 +151,7 @@ def run_research(study_id, *, data_root="data", mode="FORMAL", evidence=None):
             for family, candidate in selected.items():
                 for scenario in STRESSES if family in FAMILIES else ("base",):
                     key = (family, scenario)
-                    c = stressed(candidate, scenario)
+                    c = _stressed(candidate, scenario)
                     account = accounts.get(key)
                     if account is not None:
                         # Costs are training-selected and take effect at window boundary.

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .模型 import Event, EventKind, Phase, StateRecord
+from inv_trend.core.监控模型_v1 import Event, EventKind, Phase, StateRecord
+
+__all__ = ["Transition"]
 
 
 @dataclass(frozen=True)

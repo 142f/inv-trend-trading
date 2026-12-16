@@ -205,7 +205,7 @@ def _prepare_frame(frame: pd.DataFrame) -> pd.DataFrame:
     return view
 
 
-def load_certified(root: Path | None = None) -> dict:
+def _load_certified(root: Path | None = None) -> dict:
     """Load priority symbols whose current D1 lineage is certified. No returns."""
 
     lake = open_data_lake(root or (ROOT / "data"), startup_check=False)
@@ -397,7 +397,7 @@ def _eligible(metrics: dict) -> bool:
     )
 
 
-def select_candidate(pre_frames) -> dict:
+def _select_candidate(pre_frames) -> dict:
     """Choose one pre-registered candidate from the validation window only."""
 
     assert_research_window(VALIDATION_START, VALIDATION_END)
@@ -431,8 +431,8 @@ def select_candidate(pre_frames) -> dict:
     }
 
 
-def prepare_report(bundle=None) -> dict:
-    bundle = bundle or load_certified()
+def _prepare_report(bundle=None) -> dict:
+    bundle = bundle or _load_certified()
     pre = _before_holdout(bundle["frames"])
     baselines = []
     classic = CANDIDATES[0]
@@ -445,7 +445,7 @@ def prepare_report(bundle=None) -> dict:
                 "slippage", "funding", "long_short", "equity_curve",
             )
         }})
-    selection = select_candidate(pre)
+    selection = _select_candidate(pre)
     chosen = _candidate(selection["chosen_id"])
     folds = []
     for name, start, end in WALK_FOLDS:
@@ -508,42 +508,47 @@ def acceptance_report(bundle=None) -> dict:
     )
 
 
-def next_window_report(bundle=None) -> dict:
-    """Score only the locked tail. The closed holdout is not an input."""
+def _window_report(*, start, end, closed_end, window_label, completed_on_gate, robustness_reason,
+                  bundle=None) -> dict:
+    """Score the locked window [start, end]; every earlier window stays closed."""
 
-    if NEXT_WINDOW_START <= CLOSED_WINDOW_END or NEXT_WINDOW_END < NEXT_WINDOW_START:
-        raise ValueError("next window overlaps the closed holdout")
-    bundle = bundle or load_certified()
+    if start <= closed_end or end < start:
+        raise ValueError(f"{window_label} window overlaps a closed window")
+    bundle = bundle or _load_certified()
     for symbol, frame in bundle["frames"].items():
-        if NEXT_WINDOW_START not in frame.index or NEXT_WINDOW_END not in frame.index:
-            raise ValueError(f"{symbol} does not contain the locked next window")
-        if frame.index.max() > NEXT_WINDOW_END:
-            raise ValueError(f"{symbol} extends past the locked next window")
+        if start not in frame.index or end not in frame.index:
+            raise ValueError(f"{symbol} does not contain the locked {window_label} window")
+        if frame.index.max() > end:
+            raise ValueError(f"{symbol} extends past the locked {window_label} window")
     chosen = _candidate(FROZEN_NEXT_CANDIDATE)
-    bounded = _bounded_frames(bundle["frames"], NEXT_WINDOW_END)
+    bounded = _bounded_frames(bundle["frames"], end)
     result = TurtleBacktester(
         bounded, _specs(bounded), _rules(chosen),
         initial_equity=INITIAL_EQUITY, liquidate_at_end=True,
-        evaluation_start=NEXT_WINDOW_START, evaluation_end=NEXT_WINDOW_END,
+        evaluation_start=start, evaluation_end=end,
         execution_policy=_policy(),
     ).run()
     oos = _metrics(result)
     equity_start = pd.Timestamp(oos["equity_curve"]["start"])
     equity_end = pd.Timestamp(oos["equity_curve"]["end"])
-    if equity_start < NEXT_WINDOW_START or equity_end > NEXT_WINDOW_END:
-        raise ValueError("evaluation included bars outside the locked next window")
+    if equity_start < start or equity_end > end:
+        raise ValueError(f"evaluation included bars outside the locked {window_label} window")
     oos["candidate_id"] = chosen["id"]
-    oos["window"] = {"start": NEXT_WINDOW_START.isoformat(), "end": NEXT_WINDOW_END.isoformat()}
+    oos["window"] = {"start": start.isoformat(), "end": end.isoformat()}
     gate = _gate(oos)
     robustness = {
         "independent_phases": 1,
         "required_independent_phases": 2,
         "passed": False,
-        "reason": "2026-08-27 through 2026-10-09 is one phase; the closed phase already missed Sharpe",
+        "reason": robustness_reason,
     }
+    if completed_on_gate:
+        status = "COMPLETED" if gate["passed"] and robustness["passed"] else "BLOCKED"
+    else:
+        status = "BLOCKED"
     return {
         "label": "RESEARCH_ONLY",
-        "status": "BLOCKED",
+        "status": status,
         "seed": SEED,
         "code_version": _code_version(),
         "holdout_used_for_tuning": False,
@@ -557,65 +562,76 @@ def next_window_report(bundle=None) -> dict:
         "robustness": robustness,
         "oos": oos,
     }
+
+
+def next_window_report(bundle=None) -> dict:
+    """Score only the locked tail. The closed holdout is not an input."""
+
+    return _window_report(
+        start=NEXT_WINDOW_START,
+        end=NEXT_WINDOW_END,
+        closed_end=CLOSED_WINDOW_END,
+        window_label="next",
+        completed_on_gate=False,
+        robustness_reason=(
+            "2026-08-27 through 2026-10-09 is one phase; the closed phase already missed Sharpe"
+        ),
+        bundle=bundle,
+    )
 
 
 def later_window_report(bundle=None) -> dict:
     """Score only 2026-10-10. Both earlier windows stay closed."""
 
-    if (
-        LATER_WINDOW_START <= NEXT_WINDOW_END
-        or LATER_WINDOW_START <= CLOSED_WINDOW_END
-        or LATER_WINDOW_END < LATER_WINDOW_START
-    ):
-        raise ValueError("later window overlaps a closed window")
-    bundle = bundle or load_certified()
-    for symbol, frame in bundle["frames"].items():
-        if LATER_WINDOW_START not in frame.index or LATER_WINDOW_END not in frame.index:
-            raise ValueError(f"{symbol} does not contain the locked later window")
-        if frame.index.max() > LATER_WINDOW_END:
-            raise ValueError(f"{symbol} extends past the locked later window")
-    chosen = _candidate(FROZEN_NEXT_CANDIDATE)
-    bounded = _bounded_frames(bundle["frames"], LATER_WINDOW_END)
-    result = TurtleBacktester(
-        bounded, _specs(bounded), _rules(chosen),
-        initial_equity=INITIAL_EQUITY, liquidate_at_end=True,
-        evaluation_start=LATER_WINDOW_START, evaluation_end=LATER_WINDOW_END,
-        execution_policy=_policy(),
-    ).run()
-    oos = _metrics(result)
-    equity_start = pd.Timestamp(oos["equity_curve"]["start"])
-    equity_end = pd.Timestamp(oos["equity_curve"]["end"])
-    if equity_start < LATER_WINDOW_START or equity_end > LATER_WINDOW_END:
-        raise ValueError("evaluation included bars outside the locked later window")
-    oos["candidate_id"] = chosen["id"]
-    oos["window"] = {"start": LATER_WINDOW_START.isoformat(), "end": LATER_WINDOW_END.isoformat()}
-    gate = _gate(oos)
-    robustness = {
-        "independent_phases": 1,
-        "required_independent_phases": 2,
-        "passed": False,
-        "reason": (
+    return _window_report(
+        start=LATER_WINDOW_START,
+        end=LATER_WINDOW_END,
+        closed_end=max(NEXT_WINDOW_END, CLOSED_WINDOW_END),
+        window_label="later",
+        completed_on_gate=True,
+        robustness_reason=(
             "2026-10-10 is one session. The closed window missed Sharpe and "
             "2026-08-27 through 2026-10-09 lost money."
         ),
-    }
+        bundle=bundle,
+    )
+
+
+def _study_report(*, label, specs, reference_keys, bundle=None) -> dict:
+    """Compare pre-registered variants on bars strictly before 2025-01-01."""
+
+    assert_research_window(TRAIN_START, TRAIN_END)
+    assert_research_window(VALIDATION_START, VALIDATION_END)
+    for _name, start, end in WALK_FOLDS:
+        assert_research_window(start, end)
+    if STUDY_B_TEST_START <= pd.Timestamp("2026-12-31", tz="UTC"):
+        raise ValueError(f"study {label} test overlaps a reserved or closed window")
+    bundle = bundle or _load_certified()
+    pre = _before_holdout(bundle["frames"])
+    reference = _run(pre, _candidate(FROZEN_NEXT_CANDIDATE), VALIDATION_START, VALIDATION_END, research=True)
+    checkpoint_ok = _checkpoint_ok(reference)
+    trials = [_study_row(spec, pre) for spec in specs]
+    decision = _adopt_study_b(reference, trials, checkpoint_ok)
     return {
         "label": "RESEARCH_ONLY",
-        "status": "COMPLETED" if gate["passed"] and robustness["passed"] else "BLOCKED",
+        "status": "IN_PROGRESS" if decision["adopted_id"] else "BLOCKED",
         "seed": SEED,
         "code_version": _code_version(),
         "holdout_used_for_tuning": False,
-        "closed_window_rescored": False,
+        "closed_windows_rescored": False,
         "floors": LOCKED_FLOORS,
         "costs": COST,
-        "data": bundle["versions"],
-        "chosen_id": chosen["id"],
-        "selection_repeated": False,
-        "gate": gate,
-        "robustness": robustness,
-        "oos": oos,
+        "reference_id": FROZEN_NEXT_CANDIDATE,
+        "reference_checkpoint_ok": checkpoint_ok,
+        "reference_validation": {key: reference[key] for key in reference_keys},
+        "trials": trials,
+        "decision": decision,
+        "future_test": None if decision["adopted_id"] is None else {
+            "start": STUDY_B_TEST_START.isoformat(),
+            "end": STUDY_B_TEST_END.isoformat(),
+            "scored": False,
+        },
     }
-
 
 def _study_b_specs() -> tuple[dict, ...]:
     """Two extensions of the frozen trend_filter row. Order is the tie break."""
@@ -715,43 +731,15 @@ def _adopt_study_b(reference: dict, trials: list[dict], checkpoint_ok: bool) -> 
 def study_b_report(bundle=None) -> dict:
     """Compare two pre-registered variants on bars strictly before 2025-01-01."""
 
-    assert_research_window(TRAIN_START, TRAIN_END)
-    assert_research_window(VALIDATION_START, VALIDATION_END)
-    for _name, start, end in WALK_FOLDS:
-        assert_research_window(start, end)
-    if STUDY_B_TEST_START <= pd.Timestamp("2026-12-31", tz="UTC"):
-        raise ValueError("study B test overlaps a reserved or closed window")
-    bundle = bundle or load_certified()
-    pre = _before_holdout(bundle["frames"])
-    reference = _run(pre, _candidate(FROZEN_NEXT_CANDIDATE), VALIDATION_START, VALIDATION_END, research=True)
-    checkpoint_ok = _checkpoint_ok(reference)
-    trials = [_study_row(spec, pre) for spec in _study_b_specs()]
-    decision = _adopt_study_b(reference, trials, checkpoint_ok)
-    return {
-        "label": "RESEARCH_ONLY",
-        "status": "IN_PROGRESS" if decision["adopted_id"] else "BLOCKED",
-        "seed": SEED,
-        "code_version": _code_version(),
-        "holdout_used_for_tuning": False,
-        "closed_windows_rescored": False,
-        "floors": LOCKED_FLOORS,
-        "costs": COST,
-        "reference_id": FROZEN_NEXT_CANDIDATE,
-        "reference_checkpoint_ok": checkpoint_ok,
-        "reference_validation": {
-            key: reference[key] for key in (
-                "年化净收益率", "net_profit", "max_drawdown", "sharpe", "calmar",
-                "profit_factor", "trade_count", "total_costs", "long_short",
-            )
-        },
-        "trials": trials,
-        "decision": decision,
-        "future_test": None if decision["adopted_id"] is None else {
-            "start": STUDY_B_TEST_START.isoformat(),
-            "end": STUDY_B_TEST_END.isoformat(),
-            "scored": False,
-        },
-    }
+    return _study_report(
+        label="B",
+        specs=_study_b_specs(),
+        reference_keys=(
+            "年化净收益率", "net_profit", "max_drawdown", "sharpe", "calmar",
+            "profit_factor", "trade_count", "total_costs", "long_short",
+        ),
+        bundle=bundle,
+    )
 
 
 def _study_c_spec() -> dict:
@@ -764,43 +752,15 @@ def _study_c_spec() -> dict:
 def study_c_report(bundle=None) -> dict:
     """Score the drawdown brake on bars strictly before 2025-01-01."""
 
-    assert_research_window(TRAIN_START, TRAIN_END)
-    assert_research_window(VALIDATION_START, VALIDATION_END)
-    for _name, start, end in WALK_FOLDS:
-        assert_research_window(start, end)
-    if STUDY_B_TEST_START <= pd.Timestamp("2026-12-31", tz="UTC"):
-        raise ValueError("study C test overlaps a reserved or closed window")
-    bundle = bundle or load_certified()
-    pre = _before_holdout(bundle["frames"])
-    reference = _run(pre, _candidate(FROZEN_NEXT_CANDIDATE), VALIDATION_START, VALIDATION_END, research=True)
-    checkpoint_ok = _checkpoint_ok(reference)
-    trials = [_study_row(_study_c_spec(), pre)]
-    decision = _adopt_study_b(reference, trials, checkpoint_ok)
-    return {
-        "label": "RESEARCH_ONLY",
-        "status": "IN_PROGRESS" if decision["adopted_id"] else "BLOCKED",
-        "seed": SEED,
-        "code_version": _code_version(),
-        "holdout_used_for_tuning": False,
-        "closed_windows_rescored": False,
-        "floors": LOCKED_FLOORS,
-        "costs": COST,
-        "reference_id": FROZEN_NEXT_CANDIDATE,
-        "reference_checkpoint_ok": checkpoint_ok,
-        "reference_validation": {
-            key: reference[key] for key in (
-                "年化净收益率", "net_profit", "max_drawdown", "sharpe", "calmar",
-                "profit_factor", "trade_count",
-            )
-        },
-        "trials": trials,
-        "decision": decision,
-        "future_test": None if decision["adopted_id"] is None else {
-            "start": STUDY_B_TEST_START.isoformat(),
-            "end": STUDY_B_TEST_END.isoformat(),
-            "scored": False,
-        },
-    }
+    return _study_report(
+        label="C",
+        specs=(_study_c_spec(),),
+        reference_keys=(
+            "年化净收益率", "net_profit", "max_drawdown", "sharpe", "calmar",
+            "profit_factor", "trade_count",
+        ),
+        bundle=bundle,
+    )
 
 
 def _emit(payload, out: str | None) -> None:
@@ -826,7 +786,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) == 3:
         out = args[2]
     if mode == "prepare":
-        payload = prepare_report()
+        payload = _prepare_report()
     elif mode == "accept":
         payload = acceptance_report()
     elif mode == "accept-next":

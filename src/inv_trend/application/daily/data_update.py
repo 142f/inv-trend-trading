@@ -177,6 +177,11 @@ class DailyDataUpdateService:
             blocking_reasons.append("no_readable_completed_d1")
         if not quality["passed"]:
             blocking_reasons.append("quality_not_curated")
+        if _adjustment_basis_missing(bars):
+            # The provider never supplied an adjusted close; the frame is
+            # still readable, but its price basis is not what the instrument
+            # claims, so it must not reach formal execution.
+            blocking_reasons.append("adjustment_basis_missing")
         if freshness.get("status") != "FRESH":
             blocking_reasons.append("stale_data")
         if not lineage.get("verified"):
@@ -221,6 +226,15 @@ class DailyDataUpdateService:
         return self.historical_service.ingest(
             symbol, "D1", start, daily_end, retries=self.provider_retries
         )
+
+
+def _adjustment_basis_missing(bars: pd.DataFrame | None) -> bool:
+    """True when the published frame carries the provider-degradation flag."""
+
+    if bars is None or "quality_flags" not in bars:
+        return False
+    flags = bars["quality_flags"].astype(str)
+    return bool(flags.str.contains("adjustment_missing", regex=False).any())
 
 
 def _data_metadata(bars: pd.DataFrame | None) -> dict[str, Any]:

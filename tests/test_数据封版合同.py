@@ -8,7 +8,7 @@ from inv_trend.data.api import HistoricalDataService
 from inv_trend.infra.integrity import sha256_file
 from inv_trend.data.models import DataLineageError
 from inv_trend.data.storage import open_data_lake
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 from tests.test_historical_data import FakeProvider, bars
 
 
@@ -82,7 +82,7 @@ def change_report(service, mutate):
     # Deliberately install a coherently re-hashed malformed contract. Testing
     # only mismatched file bytes would mask the semantic validation weakness.
     if hasattr(service.lake, 'store'):
-        from inv_trend.storage.结构化存储_v3 import canonical, digest
+        from inv_trend.infra.结构化存储_v3 import canonical, digest
         store = service.lake.store
         with store.connect() as db:
             def replace_document(path, payload):

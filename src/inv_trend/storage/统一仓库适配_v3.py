@@ -4,8 +4,8 @@ from __future__ import annotations
 from inv_trend.infra.integrity import sha256_file
 import json
 from pathlib import Path
-from .仓库 import Storage, StorageIntegrityError
-from .结构化存储_v3 import UnifiedStore, CatalogPath, digest as bytes_digest, utcnow
+from .仓储基类 import Storage, StorageIntegrityError
+from inv_trend.infra.结构化存储_v3 import UnifiedStore, CatalogPath, digest as bytes_digest, utcnow
 from .基础 import digest, encoded, redact, segment
 
 

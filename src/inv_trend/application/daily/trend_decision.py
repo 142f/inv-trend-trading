@@ -9,6 +9,7 @@ from typing import Any, Iterable, Mapping
 
 from inv_trend.core.decision_events import ExecutionDecisionEvent
 from inv_trend.core.math_utils import finite_float
+from inv_trend.core.rules import DecisionPolicyRegistry
 from inv_trend.core.explanations import DecisionEvidenceItem
 from inv_trend.core.signals import SignalEvent
 from inv_trend.core.趋势准入 import confirmed_eligibility
@@ -21,8 +22,17 @@ from ..daily_models import (
     TrendDecisionResult,
 )
 from ..strategy_config import TrendDecisionConfig
+from .decision_rules import summarize_judgement
 from .projections import decision_backed_assessment, market_assessment_from_decision
 from .stage_payloads import json_safe, mapping as _mapping, optional_text as _optional_text, rows
+
+
+_POLICY_ACTION_DECISIONS = {
+   "ENTER_LONG": "LONG",
+    "ENTER_SHORT": "SHORT",
+    "WAIT": "WAIT",
+    "NEUTRAL": "NEUTRAL",
+}
 
 
 class TrendDecisionService:
@@ -33,8 +43,13 @@ class TrendDecisionService:
     stage boundary and invalidate the screening evidence contract.
     """
 
-    def __init__(self, config: TrendDecisionConfig | None = None) -> None:
+    def __init__(
+        self,
+        config: TrendDecisionConfig | None = None,
+        policy: DecisionPolicyRegistry | None = None,
+    ) -> None:
         self.config = config or TrendDecisionConfig()
+        self.policy = policy
 
     def decide(
         self,
@@ -140,6 +155,62 @@ class TrendDecisionService:
             side = "多头" if trend_direction == "LONG" else "空头"
             conclusion = f"同向 A 级{side}评级与当日海龟价格突破一致，可形成 {execution_state}。"
 
+        if self.config.mode == "research" and execution_state in {"ENTER_LONG", "ENTER_SHORT"}:
+            execution_state = (
+                "ENTRY_CANDIDATE_LONG" if trend_direction == "LONG" else "ENTRY_CANDIDATE_SHORT"
+            )
+            reason_code = "RESEARCH_MODE_CANDIDATE"
+            conclusion = conclusion + "（research 模式：降级为候选，不产生正式执行事件。）"
+
+        policy_hits: tuple[dict[str, Any], ...] = ()
+        judgement: dict[str, Any] | None = None
+        policy_allowed = (
+            not observation_only
+            and data.formal_ready
+            and screening.screening_status == "READY"
+            and reason_code != "RISK_BLOCKED"
+        )
+        if self.policy is not None and policy_allowed:
+            hits = self.policy.evaluate(
+                {
+                    "symbol": screening.symbol,
+                    "instrument_id": screening.instrument_id,
+                    "timeframe": screening.timeframe,
+                    "as_of": evidence.get("as_of") or screening.as_of,
+                    "screening_status": screening.screening_status,
+                    "trend_direction": trend_direction,
+                    "decision": decision,
+                    "execution_state": execution_state,
+                    "reason_code": reason_code,
+                    "grade": grade,
+                    "rating": rating,
+                    "strategy_checks": checks,
+                    "eligibility": eligibility,
+                    "turtle_breakouts": candidates,
+                    "confidence": confidence,
+                    "risk_blocks": risk_blocks,
+                    "observation_only": observation_only,
+                }
+            )
+            policy_hits = tuple(hit.to_dict() for hit in hits)
+            judgement = summarize_judgement(hits)
+            override = next((hit for hit in hits if hit.action), None)
+            if override is not None:
+                decision = _POLICY_ACTION_DECISIONS[override.action]
+                execution_state = override.action
+                reason_code = f"POLICY_{override.rule_id}"
+                confidence = {
+                    **confidence,
+                    "policy_confidence": override.confidence,
+                    "policy_rule_id": override.rule_id,
+                }
+                conclusion = f"策略插件 {override.rule_id} 覆盖基础决策：{override.rationale}"
+            if judgement is not None:
+                confidence = {**confidence, "judgement": judgement}
+                conclusion = (
+                    f"{conclusion}判断：{judgement['verdict']}；建议：{judgement['recommendation']}"
+                )
+
         return TrendDecisionResult(
             symbol=screening.symbol,
             instrument_id=screening.instrument_id,
@@ -161,6 +232,7 @@ class TrendDecisionService:
             risk_blocks=risk_blocks,
             conclusion=conclusion,
             observation_only=observation_only,
+            policy_hits=policy_hits,
             schema_version="3",
         )
 
@@ -620,6 +692,7 @@ def _decision_from_event_payload(payload: Mapping[str, Any] | None) -> TrendDeci
         reverse_evidence=tuple(str(item) for item in payload.get("reverse_evidence", ())),
         risk_blocks=tuple(str(item) for item in payload.get("risk_blocks", ())),
         event_decisions=tuple(rows(payload.get("event_decisions"))),
+        policy_hits=tuple(rows(payload.get("policy_hits"))),
         conclusion=str(payload.get("conclusion") or ""),
         observation_only=bool(payload.get("observation_only", False)),
         schema_version=str(payload.get("schema_version") or "1"),

@@ -25,6 +25,7 @@ def render_market_thermometer(payload: dict, meta: dict | None = None, history: 
             "%META%": render_meta(meta, BASE_META_KEYS),
             "%FORMULA%": escape(_TEMPERATURE_FORMULA),
         },
+        tab_page="美股前100市场温度面板.html",
     )
 
 

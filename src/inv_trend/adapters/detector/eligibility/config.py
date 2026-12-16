@@ -5,20 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from ..config.loader import _read_mapping  # shared strict YAML reader (same adapter package)
 from .models import EligibilityThresholds
 from .thresholds import DEFAULT_THRESHOLDS
 
-
-def _read_mapping(path: str | Path) -> dict[str, Any]:
-    config_path = Path(path)
-    if not config_path.exists():
-        raise FileNotFoundError(f"缺少前置条件配置：{config_path}")
-    payload = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    if not isinstance(payload, dict):
-        raise ValueError(f"前置条件配置必须是映射：{config_path}")
-    return payload
 
 
 def load_eligibility_config(
@@ -30,7 +20,11 @@ def load_eligibility_config(
     """
     if path is not None:
         try:
-            payload = _read_mapping(path)
+            payload = _read_mapping(
+                path,
+                missing="缺少前置条件配置",
+                invalid="前置条件配置必须是映射",
+            )
             return _build_thresholds(payload)
         except (FileNotFoundError, ValueError, KeyError) as exc:
             import logging

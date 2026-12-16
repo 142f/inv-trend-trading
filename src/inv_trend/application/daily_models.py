@@ -196,6 +196,7 @@ class TrendDecisionResult:
     reverse_evidence: tuple[str, ...] = ()
     risk_blocks: tuple[str, ...] = ()
     event_decisions: tuple[Mapping[str, Any], ...] = ()
+    policy_hits: tuple[Mapping[str, Any], ...] = ()
     # A run-bound commit plan is intentionally excluded from the business
     # hash: it carries operational fields such as ``detected_at`` and the
     # run-context binding.  ``commit_projection_hash`` is validated
@@ -219,6 +220,11 @@ class TrendDecisionResult:
             self,
             "event_decisions",
             tuple(_freeze(item) for item in self.event_decisions),
+        )
+        object.__setattr__(
+            self,
+            "policy_hits",
+            tuple(_freeze(item) for item in self.policy_hits),
         )
         object.__setattr__(
             self,
@@ -257,6 +263,8 @@ class TrendDecisionResult:
         if self.schema_version not in {"1", "2"}:
             payload["evidence_chain"] = self.evidence_chain
             payload["evidence_summary"] = self.evidence_summary
+        if self.policy_hits:
+            payload["policy_hits"] = self.policy_hits
         return payload
 
     @property
@@ -269,6 +277,8 @@ class TrendDecisionResult:
 
     def to_dict(self) -> dict[str, Any]:
         payload = _thaw(self._business_payload())
+        if self.policy_hits:
+            payload["policy_hits"] = _thaw(self.policy_hits)
         payload["commit_projection"] = _thaw(self.commit_projection)
         payload["commit_projection_hash"] = self.commit_projection_hash
         payload["result_id"] = self.result_id

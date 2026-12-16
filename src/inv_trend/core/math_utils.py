@@ -9,8 +9,15 @@ import numpy as np
 import pandas as pd
 
 
-def finite_float(value: Any) -> float | None:
-    """Return a finite numeric scalar, or None for missing/invalid report values."""
+def finite_float(value: Any, *, allow_bool: bool = True) -> float | None:
+    """Return a finite numeric scalar, or None for missing/invalid report values.
+
+    allow_bool keeps the historical behaviour (True -> 1.0). Pass False for
+    decision inputs, where a boolean is a category error rather than the
+    number one.
+    """
+    if not allow_bool and isinstance(value, bool):
+        return None
     try:
         number = float(value)
     except (TypeError, ValueError):

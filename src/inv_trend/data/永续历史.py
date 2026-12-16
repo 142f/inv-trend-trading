@@ -123,7 +123,7 @@ def inspect_frame(frame, *, frequency=None):
                 status='VALID' if valid and aligned and (gaps in (None, 0)) else 'DATA_GAPS_OR_INVALID')
 
 
-def load_stream(root, instrument, stream):
+def _load_stream(root, instrument, stream):
     directory = Path(root) / instrument / stream
     manifests = sorted(directory.glob('*-采集清单.json'))
     if not manifests:
@@ -155,7 +155,7 @@ def coverage_audit(root, instruments):
                    spec_status='MISSING', execution_status='E0')
         data[instrument] = {}
         for stream, (_, _, frequency) in STREAMS.items():
-            frame, manifest = load_stream(root, instrument, stream)
+            frame, manifest = _load_stream(root, instrument, stream)
             quality = inspect_frame(frame, frequency=frequency)
             row.update({f'{stream}_{k}': v for k, v in quality.items()})
             row[f'{stream}_source'] = manifest.get('source')

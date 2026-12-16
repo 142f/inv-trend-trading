@@ -7,7 +7,7 @@ from inv_trend.adapters.detector.freshness import FreshnessPolicy, FreshnessResu
 from inv_trend.data.calendar import latest_completed_us_bar
 from inv_trend.data.models import InstrumentConfig
 
-from .模型 import timeframe
+from inv_trend.core.监控模型_v1 import timeframe
 
 
 class MonitoringFreshnessPolicy:

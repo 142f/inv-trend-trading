@@ -1,0 +1,888 @@
+{
+  "generated_at": "2026-12-16T15:15:23+00:00",
+  "package": "inv_trend",
+  "totals": {
+    "modules": 348,
+    "source_loc": 62523,
+    "internal_edges": 816,
+    "cross_layer_edges": 40,
+    "packages": 17
+  },
+  "coupling": {
+    "avg_fan_out": 2.345,
+    "avg_fan_in": 2.345,
+    "max_fan_in": [
+      [
+        "inv_trend.infra.integrity",
+        26
+      ],
+      [
+        "inv_trend.adapters.detector.models",
+        26
+      ],
+      [
+        "inv_trend.adapters.multi_asset.models.domain",
+        26
+      ],
+      [
+        "inv_trend.data.models",
+        24
+      ],
+      [
+        "inv_trend.core.math_utils",
+        22
+      ],
+      [
+        "inv_trend.core.监控模型_v1",
+        14
+      ],
+      [
+        "inv_trend.core.signals",
+        13
+      ],
+      [
+        "inv_trend.core.阶段协议_v1",
+        12
+      ],
+      [
+        "inv_trend.application.backtest.models",
+        11
+      ],
+      [
+        "inv_trend.infra.结构化存储_v3",
+        11
+      ]
+    ],
+    "max_fan_out": [
+      [
+        "inv_trend.application.daily.workflow",
+        19
+      ],
+      [
+        "inv_trend.adapters.multi_asset.backtest.runner",
+        16
+      ],
+      [
+        "inv_trend.cli.监控运行",
+        16
+      ],
+      [
+        "inv_trend.data.api",
+        14
+      ],
+      [
+        "inv_trend.application",
+        13
+      ],
+      [
+        "inv_trend.application.daily_pipeline",
+        13
+      ],
+      [
+        "inv_trend.application.daily.trend_decision",
+        12
+      ],
+      [
+        "inv_trend.application.backtest",
+        11
+      ],
+      [
+        "inv_trend.application.daily.legacy_runtime_adapter",
+        11
+      ],
+      [
+        "inv_trend.adapters.detector.engine.scanner",
+        10
+      ]
+    ],
+    "isolation_index_avg": 0.505
+  },
+  "type_only_edges": [
+    [
+      "inv_trend.adapters.daily.artifact_publisher",
+      "inv_trend.ports.daily"
+    ],
+    [
+      "inv_trend.adapters.daily.composition",
+      "inv_trend.ports.daily"
+    ],
+    [
+      "inv_trend.adapters.daily.renderer_factory",
+      "inv_trend.ports.daily"
+    ],
+    [
+      "inv_trend.application.daily.artifact_publication",
+      "inv_trend.application.daily_artifacts"
+    ],
+    [
+      "inv_trend.application.daily.legacy_runtime_adapter",
+      "inv_trend.application.daily.ports"
+    ],
+    [
+      "inv_trend.application.daily.notification_delivery",
+      "inv_trend.adapters.detector.alerts.daily_notifier"
+    ],
+    [
+      "inv_trend.core.strategy.daily.lifecycle",
+      "inv_trend.core.strategy.daily.analysis"
+    ],
+    [
+      "inv_trend.data.pipeline.契约_v1",
+      "inv_trend.data.models"
+    ],
+    [
+      "inv_trend.data.pipeline.行情阶段_v1",
+      "inv_trend.data.providers"
+    ]
+  ],
+  "deferred_edges": [
+    [
+      "inv_trend.adapters.daily",
+      "inv_trend.adapters.daily.composition"
+    ],
+    [
+      "inv_trend.adapters.daily.artifact_publisher",
+      "inv_trend.adapters.daily.renderer_factory"
+    ],
+    [
+      "inv_trend.adapters.daily.artifact_publisher",
+      "inv_trend.ports.daily"
+    ],
+    [
+      "inv_trend.adapters.daily.stage_runtime_adapters",
+      "inv_trend.adapters.daily.composition"
+    ],
+    [
+      "inv_trend.adapters.daily.stage_runtime_adapters",
+      "inv_trend.adapters.detector.alerts.daily_notifier"
+    ],
+    [
+      "inv_trend.adapters.daily.stage_runtime_adapters",
+      "inv_trend.adapters.detector.storage.daily_signal_repository"
+    ],
+    [
+      "inv_trend.adapters.detector.alerts.breakout",
+      "inv_trend.data"
+    ],
+    [
+      "inv_trend.adapters.detector.eligibility.config",
+      "inv_trend.adapters.detector.eligibility.models"
+    ],
+    [
+      "inv_trend.adapters.multi_asset.data.normalizer",
+      "inv_trend.data.models"
+    ],
+    [
+      "inv_trend.adapters.multi_asset.us_trend_alerts",
+      "inv_trend.data"
+    ],
+    [
+      "inv_trend.application.asset_config",
+      "inv_trend.adapters.detector.config.loader"
+    ],
+    [
+      "inv_trend.application.backtest.artifacts",
+      "inv_trend.storage.制品"
+    ],
+    [
+      "inv_trend.application.backtest.source",
+      "inv_trend.adapters.daily.artifact_publisher"
+    ],
+    [
+      "inv_trend.application.backtest.source",
+      "inv_trend.storage"
+    ],
+    [
+      "inv_trend.application.backtest.source",
+      "inv_trend.storage.仓库"
+    ],
+    [
+      "inv_trend.application.daily",
+      "inv_trend.application.daily.artifact_publication"
+    ],
+    [
+      "inv_trend.application.daily",
+      "inv_trend.application.daily.notification_delivery"
+    ],
+    [
+      "inv_trend.application.daily",
+      "inv_trend.application.daily.workflow"
+    ],
+    [
+      "inv_trend.application.daily",
+      "inv_trend.application.daily.workspace"
+    ],
+    [
+      "inv_trend.application.daily.artifact_publication",
+      "inv_trend.application.daily_artifacts"
+    ],
+    [
+      "inv_trend.application.daily.legacy_runtime_adapter",
+      "inv_trend.adapters.detector.alerts.daily_notifier"
+    ],
+    [
+      "inv_trend.application.daily.legacy_runtime_adapter",
+      "inv_trend.adapters.detector.storage.daily_signal_repository"
+    ],
+    [
+      "inv_trend.application.daily.notification_delivery",
+      "inv_trend.adapters.detector.alerts.daily_notifier"
+    ],
+    [
+      "inv_trend.application.daily.workflow",
+      "inv_trend.storage.制品"
+    ],
+    [
+      "inv_trend.application.daily_pipeline",
+      "inv_trend.application.asset_config"
+    ],
+    [
+      "inv_trend.application.daily_pipeline",
+      "inv_trend.application.daily.legacy_runtime_adapter"
+    ],
+    [
+      "inv_trend.application.daily_pipeline",
+      "inv_trend.application.daily.workflow"
+    ],
+    [
+      "inv_trend.application.perpetual_audit.研究协议",
+      "inv_trend.storage.仓库"
+    ],
+    [
+      "inv_trend.application.perpetual_audit.研究协议",
+      "inv_trend.storage.基础"
+    ],
+    [
+      "inv_trend.application.perpetual_audit.研究协议",
+      "inv_trend.storage.实验登记"
+    ],
+    [
+      "inv_trend.application.滚动验证",
+      "inv_trend.application.数据认证"
+    ],
+    [
+      "inv_trend.application.滚动验证",
+      "inv_trend.application.滚动统计"
+    ],
+    [
+      "inv_trend.application.滚动验证",
+      "inv_trend.infra.结构化存储_v3"
+    ],
+    [
+      "inv_trend.application.滚动验证",
+      "inv_trend.storage.研究结果_v3"
+    ],
+    [
+      "inv_trend.cli.alert",
+      "inv_trend.application"
+    ],
+    [
+      "inv_trend.cli.daily",
+      "inv_trend.cli.backtest"
+    ],
+    [
+      "inv_trend.cli.detect",
+      "inv_trend.application"
+    ],
+    [
+      "inv_trend.cli.detect",
+      "inv_trend.data"
+    ],
+    [
+      "inv_trend.cli.分阶段研究_v1",
+      "inv_trend.storage.研究核验_v1"
+    ],
+    [
+      "inv_trend.cli.监控运行",
+      "inv_trend.monitoring.K线"
+    ],
+    [
+      "inv_trend.cli.监控运行",
+      "inv_trend.monitoring.回放记录"
+    ],
+    [
+      "inv_trend.cli.监控运行",
+      "inv_trend.monitoring.看板"
+    ],
+    [
+      "inv_trend.cli.监控运行",
+      "inv_trend.monitoring.进程监督"
+    ],
+    [
+      "inv_trend.cli.监控运行",
+      "inv_trend.notifications.渠道"
+    ],
+    [
+      "inv_trend.cli.监控运行",
+      "inv_trend.notifications.队列"
+    ],
+    [
+      "inv_trend.data.fundamentals",
+      "inv_trend.data.freshness"
+    ],
+    [
+      "inv_trend.data.indicators",
+      "inv_trend.data.freshness"
+    ],
+    [
+      "inv_trend.data.lineage",
+      "inv_trend.data.review"
+    ],
+    [
+      "inv_trend.data.review",
+      "inv_trend.infra.结构化存储_v3"
+    ],
+    [
+      "inv_trend.data.storage",
+      "inv_trend.data.数据湖适配_v3"
+    ],
+    [
+      "inv_trend.data.数据湖基类",
+      "inv_trend.data.lineage"
+    ],
+    [
+      "inv_trend.data.数据湖基类",
+      "inv_trend.infra.integrity"
+    ],
+    [
+      "inv_trend.data.数据湖基类",
+      "inv_trend.infra.结构化存储_v3"
+    ],
+    [
+      "inv_trend.data.数据湖适配_v3",
+      "inv_trend.data.lineage"
+    ],
+    [
+      "inv_trend.data.数据湖适配_v3",
+      "inv_trend.data.数据湖基类"
+    ],
+    [
+      "inv_trend.data.数据湖适配_v3",
+      "inv_trend.infra.integrity"
+    ],
+    [
+      "inv_trend.data.数据湖适配_v3",
+      "inv_trend.infra.结构化存储_v3"
+    ],
+    [
+      "inv_trend.execution.broker_port",
+      "inv_trend.execution.okx_broker"
+    ],
+    [
+      "inv_trend.execution.paper_router",
+      "inv_trend.infra.文件操作"
+    ],
+    [
+      "inv_trend.monitoring.进程监督",
+      "inv_trend.core.监控模型_v1"
+    ],
+    [
+      "inv_trend.monitoring.进程监督",
+      "inv_trend.monitoring.Windows_原子进程"
+    ],
+    [
+      "inv_trend.notifications.队列",
+      "inv_trend.core.监控模型_v1"
+    ],
+    [
+      "inv_trend.observability",
+      "inv_trend.observability.daily_html"
+    ],
+    [
+      "inv_trend.storage.仓库",
+      "inv_trend.storage.统一仓库适配_v3"
+    ],
+    [
+      "inv_trend.storage.基础",
+      "inv_trend.storage.研究结果_v3"
+    ],
+    [
+      "inv_trend.storage.实验登记",
+      "inv_trend.storage.基础"
+    ],
+    [
+      "inv_trend.storage.数据生命周期_v3",
+      "inv_trend.storage.研究结果_v3"
+    ],
+    [
+      "inv_trend.storage.数据迁移_v3",
+      "inv_trend.storage.数据生命周期_v3"
+    ],
+    [
+      "inv_trend.storage.滚动核验",
+      "inv_trend.infra.结构化存储_v3"
+    ],
+    [
+      "inv_trend.storage.滚动核验",
+      "inv_trend.storage.研究结果_v3"
+    ],
+    [
+      "inv_trend.storage.组合研究_v1",
+      "inv_trend.core.四资产合同_v1"
+    ],
+    [
+      "inv_trend.storage.统一仓库适配_v3",
+      "inv_trend.storage.数据生命周期_v3"
+    ]
+  ],
+  "cycles": {
+    "module_cycles": [],
+    "module_cycle_count": 0,
+    "package_cycles": [],
+    "package_cycle_count": 0
+  },
+  "layering": {
+    "layer_order": [
+      "domain",
+      "core",
+      "ports",
+      "infra",
+      "data",
+      "storage",
+      "application",
+      "adapters",
+      "integrations",
+      "notifications",
+      "observability",
+      "monitoring",
+      "webapi",
+      "cli",
+      "config"
+    ],
+    "violations": [
+      {
+        "from": "adapters",
+        "to": "observability",
+        "reason": "upward dependency"
+      },
+      {
+        "from": "application",
+        "to": "adapters",
+        "reason": "upward dependency"
+      }
+    ],
+    "violation_count": 2,
+    "package_edges": {
+      "adapters": [
+        "config",
+        "core",
+        "data",
+        "domain",
+        "infra",
+        "observability",
+        "ports"
+      ],
+      "application": [
+        "adapters",
+        "config",
+        "core",
+        "data",
+        "domain",
+        "infra",
+        "ports",
+        "storage"
+      ],
+      "cli": [
+        "adapters",
+        "application",
+        "config",
+        "core",
+        "data",
+        "infra",
+        "monitoring",
+        "observability",
+        "storage"
+      ],
+      "data": [
+        "core",
+        "infra"
+      ],
+      "integrations": [
+        "adapters"
+      ],
+      "monitoring": [
+        "adapters",
+        "core",
+        "data",
+        "infra",
+        "observability"
+      ],
+      "notifications": [
+        "core",
+        "infra"
+      ],
+      "observability": [
+        "core",
+        "infra"
+      ],
+      "ports": [
+        "core"
+      ],
+      "storage": [
+        "core",
+        "infra"
+      ],
+      "webapi": [
+        "data"
+      ]
+    }
+  },
+  "reuse": {
+    "public_symbols": 999,
+    "referenced_symbols": 729,
+    "shared_symbols": 372,
+    "utilisation_rate": 0.7297,
+    "reuse_rate": 0.3724,
+    "referenced_symbols_incl_external": 924,
+    "shared_symbols_incl_external": 638,
+    "utilisation_rate_incl_external": 0.9249,
+    "reuse_rate_incl_external": 0.6386,
+    "dead_symbols": [
+      "inv_trend.adapters.detector.engine.scanner:direction_sign",
+      "inv_trend.adapters.multi_asset.data.core_dataset:PreparedCoreDataset",
+      "inv_trend.adapters.multi_asset.data.core_dataset:SourceRecord",
+      "inv_trend.adapters.multi_asset.data.pipeline:DataQualityReport",
+      "inv_trend.adapters.multi_asset.risk.expiry:ExpiryResult",
+      "inv_trend.application.backtest.core_dataset_runner:export_backtest_outputs",
+      "inv_trend.application.backtest.core_dataset_runner:run_core_backtest_and_compare",
+      "inv_trend.application.backtest.ports:StrategySignalAdapterFactory",
+      "inv_trend.application.backtest.projector:ProjectedSignalStrategy",
+      "inv_trend.application.daily.decision_rules:ConfluenceRule",
+      "inv_trend.application.daily.decision_rules:EvidenceGapRule",
+      "inv_trend.application.daily.decision_rules:StandAsideRule",
+      "inv_trend.application.daily.decision_rules:VolatilitySizingRule",
+      "inv_trend.application.daily.decision_rules:VolumeConfirmationRule",
+      "inv_trend.application.daily.legacy_runtime_adapter:create_legacy_runtime",
+      "inv_trend.application.daily.projections:summary",
+      "inv_trend.application.perpetual_audit.审计服务:write_json",
+      "inv_trend.application.perpetual_audit.研究协议:Window",
+      "inv_trend.application.perpetual_audit.研究协议:utc",
+      "inv_trend.application.perpetual_audit.认证数据:CertifiedInputs",
+      "inv_trend.application.标准阶段_v1:AcquisitionStage",
+      "inv_trend.application.标准阶段_v1:BacktestStage",
+      "inv_trend.application.标准阶段_v1:ProcessingStage",
+      "inv_trend.application.标准阶段_v1:ReportStage",
+      "inv_trend.application.标准阶段_v1:SignalStage",
+      "inv_trend.application.标准阶段_v1:StageBase",
+      "inv_trend.cli.backtest:build_parser",
+      "inv_trend.core.performance:EquityAnalysis",
+      "inv_trend.core.regime:MarketAssessment",
+      "inv_trend.core.rules:DecisionRule",
+      "inv_trend.core.rules:boolean_condition",
+      "inv_trend.core.rules:unavailable_condition",
+      "inv_trend.core.事件账户_v1:PendingOrder",
+      "inv_trend.core.四资产合同_v1:ContractSpec",
+      "inv_trend.core.数量步长_v1:step_decimals",
+      "inv_trend.core.组合风控_v1:PortfolioOutput",
+      "inv_trend.core.组合风控_v1:risk_contributions",
+      "inv_trend.core.阶段协议_v1:Stage",
+      "inv_trend.data.fundamentals:SecHttpTransport",
+      "inv_trend.data.fundamentals:SecTransport",
+      "inv_trend.data.lineage:CurrentLineage",
+      "inv_trend.data.lineage:VersionedLineage",
+      "inv_trend.data.okx_trafi:Transport",
+      "inv_trend.data.pipeline.注册表_v1:ensure_bars_registered",
+      "inv_trend.data.processing:apply_provider_equity_adjustment",
+      "inv_trend.data.review:ApprovalArtifacts",
+      "inv_trend.data.review:ApprovalPlan",
+      "inv_trend.data.review:ReviewCandidate",
+      "inv_trend.data.snapshot:SnapshotBars",
+      "inv_trend.data.source_adapters:DataSourceAdapter",
+      "inv_trend.data.tencent_snapshot:fetch_text",
+      "inv_trend.data.tencent_snapshot:parse_kline",
+      "inv_trend.data.tencent_snapshot:parse_quote",
+      "inv_trend.data.tencent_snapshot:to_code",
+      "inv_trend.data.us_extras:ExtrasHttpTransport",
+      "inv_trend.data.us_extras:ExtrasTransport",
+      "inv_trend.execution.okx_broker:OkxClientLike",
+      "inv_trend.infra.integrity:canonical_json_bytes",
+      "inv_trend.monitoring.K线:load_daily_bars",
+      "inv_trend.monitoring.回放:ReplayResult"
+    ],
+    "dead_symbol_count": 75,
+    "shared_loc_ratio": 0.5552,
+    "max_fan_in_modules": [
+      [
+        "inv_trend.infra.integrity",
+        26
+      ],
+      [
+        "inv_trend.adapters.detector.models",
+        26
+      ],
+      [
+        "inv_trend.adapters.multi_asset.models.domain",
+        26
+      ],
+      [
+        "inv_trend.data.models",
+        24
+      ],
+      [
+        "inv_trend.core.math_utils",
+        22
+      ],
+      [
+        "inv_trend.core.监控模型_v1",
+        14
+      ],
+      [
+        "inv_trend.core.signals",
+        13
+      ],
+      [
+        "inv_trend.core.阶段协议_v1",
+        12
+      ],
+      [
+        "inv_trend.application.backtest.models",
+        11
+      ],
+      [
+        "inv_trend.infra.结构化存储_v3",
+        11
+      ]
+    ]
+  },
+  "packages": {
+    "adapters": {
+      "modules": 85,
+      "loc": 11505,
+      "ce": 7,
+      "ca": 4,
+      "instability": 0.636
+    },
+    "application": {
+      "modules": 77,
+      "loc": 16175,
+      "ce": 8,
+      "ca": 1,
+      "instability": 0.889
+    },
+    "cli": {
+      "modules": 11,
+      "loc": 1735,
+      "ce": 9,
+      "ca": 0,
+      "instability": 1.0
+    },
+    "config": {
+      "modules": 3,
+      "loc": 483,
+      "ce": 0,
+      "ca": 3,
+      "instability": 0.0
+    },
+    "core": {
+      "modules": 35,
+      "loc": 7741,
+      "ce": 0,
+      "ca": 9,
+      "instability": 0.0
+    },
+    "data": {
+      "modules": 41,
+      "loc": 11247,
+      "ce": 2,
+      "ca": 5,
+      "instability": 0.286
+    },
+    "domain": {
+      "modules": 4,
+      "loc": 165,
+      "ce": 0,
+      "ca": 2,
+      "instability": 0.0
+    },
+    "execution": {
+      "modules": 4,
+      "loc": 347,
+      "ce": 0,
+      "ca": 0,
+      "instability": 0.0
+    },
+    "infra": {
+      "modules": 11,
+      "loc": 1183,
+      "ce": 0,
+      "ca": 8,
+      "instability": 0.0
+    },
+    "integrations": {
+      "modules": 3,
+      "loc": 568,
+      "ce": 1,
+      "ca": 0,
+      "instability": 1.0
+    },
+    "monitoring": {
+      "modules": 17,
+      "loc": 3606,
+      "ce": 5,
+      "ca": 1,
+      "instability": 0.833
+    },
+    "notifications": {
+      "modules": 3,
+      "loc": 312,
+      "ce": 2,
+      "ca": 0,
+      "instability": 1.0
+    },
+    "observability": {
+      "modules": 27,
+      "loc": 4239,
+      "ce": 2,
+      "ca": 3,
+      "instability": 0.4
+    },
+    "ports": {
+      "modules": 2,
+      "loc": 350,
+      "ce": 1,
+      "ca": 2,
+      "instability": 0.333
+    },
+    "root": {
+      "modules": 1,
+      "loc": 10,
+      "ce": 0,
+      "ca": 0,
+      "instability": 0.0
+    },
+    "storage": {
+      "modules": 18,
+      "loc": 2202,
+      "ce": 2,
+      "ca": 2,
+      "instability": 0.5
+    },
+    "webapi": {
+      "modules": 6,
+      "loc": 655,
+      "ce": 1,
+      "ca": 0,
+      "instability": 1.0
+    }
+  },
+  "duplication": {
+    "duplicate_clusters": 1,
+    "duplicate_copies": 1,
+    "clusters": [
+      {
+        "digest": "c3cd0d115ad85454",
+        "copies": [
+          "inv_trend.application.daily_models:to_dict",
+          "inv_trend.application.daily_models:to_dict"
+        ],
+        "size": 2
+      }
+    ]
+  },
+  "largest_modules": [
+    {
+      "module": "inv_trend.data.数据湖基类",
+      "loc": 1080
+    },
+    {
+      "module": "inv_trend.data.okx_trafi",
+      "loc": 1051
+    },
+    {
+      "module": "inv_trend.data.pipeline.行情阶段_v1",
+      "loc": 1027
+    },
+    {
+      "module": "inv_trend.application.daily.workflow",
+      "loc": 1007
+    },
+    {
+      "module": "inv_trend.adapters.daily.artifact_publisher",
+      "loc": 945
+    },
+    {
+      "module": "inv_trend.adapters.multi_asset.backtest.runner",
+      "loc": 913
+    },
+    {
+      "module": "inv_trend.core.strategy.daily.lifecycle",
+      "loc": 861
+    },
+    {
+      "module": "inv_trend.data.review",
+      "loc": 841
+    },
+    {
+      "module": "inv_trend.observability.静态展示.决策面板",
+      "loc": 814
+    },
+    {
+      "module": "inv_trend.application.daily.trend_decision",
+      "loc": 811
+    },
+    {
+      "module": "inv_trend.application.多品种验收",
+      "loc": 805
+    },
+    {
+      "module": "inv_trend.adapters.detector.eligibility.checker",
+      "loc": 771
+    },
+    {
+      "module": "inv_trend.core.strategy.daily.analysis",
+      "loc": 769
+    },
+    {
+      "module": "inv_trend.core.strategy.daily.strategy_checks",
+      "loc": 731
+    },
+    {
+      "module": "inv_trend.adapters.detector.storage.daily_signal_repository",
+      "loc": 720
+    }
+  ],
+  "unused_public_symbols_sample": [
+    "inv_trend.adapters.detector.engine.scanner:direction_sign",
+    "inv_trend.adapters.multi_asset.data.core_dataset:PreparedCoreDataset",
+    "inv_trend.adapters.multi_asset.data.core_dataset:SourceRecord",
+    "inv_trend.adapters.multi_asset.data.pipeline:DataQualityReport",
+    "inv_trend.adapters.multi_asset.risk.expiry:ExpiryResult",
+    "inv_trend.application.backtest.core_dataset_runner:export_backtest_outputs",
+    "inv_trend.application.backtest.core_dataset_runner:run_core_backtest_and_compare",
+    "inv_trend.application.backtest.ports:StrategySignalAdapterFactory",
+    "inv_trend.application.backtest.projector:ProjectedSignalStrategy",
+    "inv_trend.application.daily.decision_rules:ConfluenceRule",
+    "inv_trend.application.daily.decision_rules:EvidenceGapRule",
+    "inv_trend.application.daily.decision_rules:StandAsideRule",
+    "inv_trend.application.daily.decision_rules:VolatilitySizingRule",
+    "inv_trend.application.daily.decision_rules:VolumeConfirmationRule",
+    "inv_trend.application.daily.legacy_runtime_adapter:create_legacy_runtime",
+    "inv_trend.application.daily.projections:summary",
+    "inv_trend.application.perpetual_audit.审计服务:write_json",
+    "inv_trend.application.perpetual_audit.研究协议:Window",
+    "inv_trend.application.perpetual_audit.研究协议:utc",
+    "inv_trend.application.perpetual_audit.认证数据:CertifiedInputs",
+    "inv_trend.application.标准阶段_v1:AcquisitionStage",
+    "inv_trend.application.标准阶段_v1:BacktestStage",
+    "inv_trend.application.标准阶段_v1:ProcessingStage",
+    "inv_trend.application.标准阶段_v1:ReportStage",
+    "inv_trend.application.标准阶段_v1:SignalStage",
+    "inv_trend.application.标准阶段_v1:StageBase",
+    "inv_trend.cli.backtest:build_parser",
+    "inv_trend.core.performance:EquityAnalysis",
+    "inv_trend.core.regime:MarketAssessment",
+    "inv_trend.core.rules:DecisionRule",
+    "inv_trend.core.rules:boolean_condition",
+    "inv_trend.core.rules:unavailable_condition",
+    "inv_trend.core.事件账户_v1:PendingOrder",
+    "inv_trend.core.四资产合同_v1:ContractSpec",
+    "inv_trend.core.数量步长_v1:step_decimals",
+    "inv_trend.core.组合风控_v1:PortfolioOutput",
+    "inv_trend.core.组合风控_v1:risk_contributions",
+    "inv_trend.core.阶段协议_v1:Stage",
+    "inv_trend.data.fundamentals:SecHttpTransport",
+    "inv_trend.data.fundamentals:SecTransport"
+  ],
+  "unused_public_symbol_count": 75,
+  "unresolved_imports": {}
+}

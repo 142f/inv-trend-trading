@@ -86,7 +86,7 @@ def prepare_metal_tech_core_dataset(
 ) -> PreparedCoreDataset:
     processed_root = Path(processed_dir)
     outputs = ensure_processed_layout(output_dir)
-    source_catalog = discover_cleaned_sources(processed_root)
+    source_catalog = _discover_cleaned_sources(processed_root)
     audit_rows: list[dict[str, object]] = []
     decision_rows: list[dict[str, object]] = []
     source_inventory_rows: list[dict[str, object]] = []
@@ -151,7 +151,7 @@ def prepare_metal_tech_core_dataset(
                 "anomaly_rows": cleaned_report.anomaly_rows,
                 "include_in_final_dataset": include,
                 "decision": selection["priority"],
-                "reason": selection["reason"] if include else exclusion_reason(selection["priority"], selection["reason"], cleaned_report.rows),
+                "reason": selection["reason"] if include else _exclusion_reason(selection["priority"], selection["reason"], cleaned_report.rows),
                 "cleaned_path": str(clean_out),
             }
         )
@@ -228,7 +228,7 @@ def prepare_metal_tech_core_dataset(
     )
 
 
-def discover_cleaned_sources(processed_root: Path) -> list[SourceRecord]:
+def _discover_cleaned_sources(processed_root: Path) -> list[SourceRecord]:
     records: list[SourceRecord] = []
     for path in sorted((processed_root / "cleaned").rglob("*.csv")):
         if path.parent.name == CORE_DATASET_NAME:
@@ -241,7 +241,7 @@ def discover_cleaned_sources(processed_root: Path) -> list[SourceRecord]:
         dataset = path.parent.name
         symbol = str(sample["symbol"].iloc[0])
         timeframe = str(sample["timeframe"].iloc[0]).upper() if "timeframe" in sample.columns else ""
-        source = str(sample["source"].iloc[0]) if "source" in sample.columns else infer_source_from_path(path)
+        source = str(sample["source"].iloc[0]) if "source" in sample.columns else _infer_source_from_path(path)
         records.append(
             SourceRecord(
                 dataset=dataset,
@@ -254,19 +254,19 @@ def discover_cleaned_sources(processed_root: Path) -> list[SourceRecord]:
     deduped: dict[str, SourceRecord] = {}
     for record in records:
         existing = deduped.get(record.symbol)
-        if existing is None or score_source(record) > score_source(existing):
+        if existing is None or _score_source(record) > _score_source(existing):
             deduped[record.symbol] = record
     return sorted(deduped.values(), key=lambda item: (item.symbol, item.dataset))
 
 
-def infer_source_from_path(path: Path) -> str:
+def _infer_source_from_path(path: Path) -> str:
     lower = str(path).lower()
     if "dukas" in lower or "binance" in lower:
         return "external"
     if "equities" in lower or "nasdaq" in lower:
         return "nasdaq"
     return "mt5"
-def score_source(record: SourceRecord) -> tuple[int, int]:
+def _score_source(record: SourceRecord) -> tuple[int, int]:
     preference = {
         "XAUUSD_DUKAS": 3,
         "XAGUSD_DUKAS": 3,
@@ -276,7 +276,7 @@ def score_source(record: SourceRecord) -> tuple[int, int]:
     return preference.get(record.symbol, 1), dataset_score
 
 
-def exclusion_reason(priority: str, base_reason: str, rows: int) -> str:
+def _exclusion_reason(priority: str, base_reason: str, rows: int) -> str:
     if rows <= 500:
         return f"数据长度仅 {rows} 行，未纳入核心集"
     if priority == "candidate":

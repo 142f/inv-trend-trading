@@ -8,13 +8,13 @@ an interrupted publication; changing any immutable decision field fails closed.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
 
+from inv_trend.infra.json_io import read_json_object
 from inv_trend.infra.integrity import (
     json_bytes,
     sha256_bytes,
@@ -22,6 +22,7 @@ from inv_trend.infra.integrity import (
     stable_hash,
     strategy_frame_hash,
 )
+from .数据湖协议_v1 import LakeView
 from .models import (
     DataLineageError,
     DatasetManifest,
@@ -30,7 +31,8 @@ from .models import (
     utc_now,
 )
 from .processing import RULE_VERSION, FRAME_DELTAS, assess_quality, audit_published_frame
-from .storage import DataLake
+
+__all__ = ["ApprovalArtifacts", "ApprovalPlan", "ReviewCandidate"]
 
 
 _APPROVAL_DECISIONS = frozenset({"approve_existing", "approve_incoming"})
@@ -103,7 +105,7 @@ class ReviewApprovalCoordinator:
 
     def __init__(
         self,
-        lake: DataLake,
+        lake: LakeView,
         instrument_resolver: Callable[[str], InstrumentConfig],
     ) -> None:
         self.lake = lake
@@ -717,9 +719,9 @@ class ReviewApprovalCoordinator:
                 )
 
 
-def verify_approval_manifest(lake: DataLake, path: Path, *, _pending: dict[str, bytes] | None = None) -> dict[str, Any]:
+def verify_approval_manifest(lake: LakeView, path: Path, *, _pending: dict[str, bytes] | None = None) -> dict[str, Any]:
     """Verify required artifact roles and every checksum, including final commit."""
-    from inv_trend.storage.结构化存储_v3 import StoreError
+    from inv_trend.infra.结构化存储_v3 import StoreError
     approval = _read_json(path, 'approval manifest')
     if approval.get('manifest_type') != 'approval' or approval.get('approval_status') != 'APPROVED':
         raise DataLineageError('invalid approval manifest type or status')
@@ -830,12 +832,10 @@ def _review_payload(plan: ApprovalPlan) -> dict[str, Any]:
 
 
 def _read_json(path: Path, label: str) -> dict[str, Any]:
+    # parsing 单一实现见 infra.文件操作.read_json_object；文案仍是本层契约。
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        return read_json_object(path)
     except FileNotFoundError:
         raise DataLineageError(f"{label} is missing: {path}") from None
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         raise DataLineageError(f"invalid {label}: {path}") from exc
-    if not isinstance(payload, dict):
-        raise DataLineageError(f"invalid {label} payload: {path}")
-    return payload

@@ -10,10 +10,31 @@ from typing import Any, Iterable, Mapping
 import pandas as pd
 from dotenv import load_dotenv
 
-from okx.Account import AccountAPI
-from okx.MarketData import MarketAPI
-from okx.PublicData import PublicAPI
-from okx.Trade import TradeAPI
+class _MissingSDK:
+    """Placeholder when python-okx is absent: construction works, every call fails."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._args = args
+        self._kwargs = kwargs
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        raise RuntimeError(
+            "OKX SDK 未安装：pip install python-okx（缺少 okx.Account 模块）"
+        )
+
+
+try:  # optional dependency: importing this module must not require the SDK
+    from okx.Account import AccountAPI
+    from okx.MarketData import MarketAPI
+    from okx.PublicData import PublicAPI
+    from okx.Trade import TradeAPI
+
+    OKX_SDK_AVAILABLE = True
+except ModuleNotFoundError as _okx_import_error:  # pragma: no cover - env dependent
+    AccountAPI = MarketAPI = PublicAPI = TradeAPI = _MissingSDK  # type: ignore[assignment]
+    OKX_SDK_AVAILABLE = False
 
 
 OKX_SUCCESS_CODE = "0"
@@ -61,6 +82,12 @@ class OKXConfig:
             default_swap_leverage=int(os.getenv("OKX_DEFAULT_SWAP_LEVERAGE", "3")),
             max_leverage=int(os.getenv("OKX_MAX_LEVERAGE", "3")),
         )
+
+    def require_sdk(self) -> None:
+        if not OKX_SDK_AVAILABLE:
+            raise RuntimeError(
+                "OKX SDK 未安装：pip install python-okx（缺少 okx.Account 模块）"
+            )
 
     def require_credentials(self) -> None:
         missing = [

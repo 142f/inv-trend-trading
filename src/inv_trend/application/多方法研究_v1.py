@@ -29,7 +29,7 @@ def code_hash() -> str:
     return h.hexdigest()
 
 
-def replay_training(features, candidate, start, end, execution):
+def _replay_training(features, candidate, start, end, execution):
     strategy = OnlineStrategy(candidate)
     broker = CashBroker(execution)
     for f in features[:start]:
@@ -59,7 +59,7 @@ def train_grid(bars: tuple[Bar, ...], candidates, execution, *, warmup=126,
         for fold in range(folds):
             start = warmup + fold * size
             end = warmup + (fold + 1) * size
-            metrics = replay_training(features, candidate, start, end, execution)
+            metrics = _replay_training(features, candidate, start, end, execution)
             fs.append({"scope": "TRAIN", "candidate_id": candidate.id, "fold": fold,
                        "start": bars[start].available_at, "end": bars[end - 1].available_at,
                        "metrics": metrics})
@@ -79,7 +79,7 @@ def pick(ranking, family, candidates):
     return next(c for c in candidates if c.id == chosen["candidate_id"]), chosen
 
 
-def calendar_windows():
+def _calendar_windows():
     return [{"id": f"窗口{(year-2020)*2 + half + 1:02d}",
              "start": f"{year}-{1 if half == 0 else 7:02d}-01T00:00:00+00:00",
              "end": f"{year if half == 0 else year+1}-{7 if half == 0 else 1:02d}-01T00:00:00+00:00"}
@@ -137,7 +137,7 @@ def run_study(data_root, study_id, *, symbols=EQUITIES, dataset_version=None,
         dataset_version = rows[0]["dataset_hash"]
     if not symbols or any(s not in EQUITIES for s in symbols) or len(set(symbols)) != len(symbols):
         raise ValueError("provide a unique supported equity/ETF universe")
-    windows = calendar_windows()
+    windows = _calendar_windows()
     if window_limit is not None:
         if type(window_limit) is not int or not 1 <= window_limit <= len(windows):
             raise ValueError("window_limit must be 1..10")

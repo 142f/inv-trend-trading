@@ -71,7 +71,7 @@ def risk_contributions(weights, cov):
     return vol, rc
 
 
-def risk_budget_weights(cov, budget):
+def _risk_budget_weights(cov, budget):
     # Convex long-only risk budgeting: coordinate minimization of
     # 1/2 x'Cov x - sum(b_i log(x_i)); supports negative correlations.
     x = 1 / np.sqrt(np.maximum(np.diag(cov), 1e-8))
@@ -112,7 +112,7 @@ class PortfolioAllocationStage:
         elif c.method == "inverse_vol":
             base = (1 / vol) / (1 / vol).sum()
         else:
-            base = risk_budget_weights(cov, budget)
+            base = _risk_budget_weights(cov, budget)
         tactical = base * signals
         # Combine unit-risk sleeves, NOT fixed cash fractions.
         def unit_risk(w):

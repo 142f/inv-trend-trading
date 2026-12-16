@@ -46,6 +46,7 @@ def render_direction_overview(payload: dict, meta: dict | None = None) -> str:
             "%RULES%": rules_html,
             "%META%": render_meta(meta, BASE_META_KEYS),
         },
+        tab_page="美股前100方向偏度总览.html",
     )
 
 

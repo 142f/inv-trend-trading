@@ -7,7 +7,7 @@ import zlib
 from inv_trend.core.阶段协议_v1 import (
     Envelope, canonical, decode_envelope, digest, encode_envelope, utc_now,
 )
-from .结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 
 DDL = """
 CREATE TABLE IF NOT EXISTS stage_schema_v1(version INTEGER PRIMARY KEY, schema_hash TEXT NOT NULL);

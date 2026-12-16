@@ -7,7 +7,7 @@ from inv_trend.data.api import HistoricalDataService
 from inv_trend.data.config import load_instruments
 from inv_trend.data.models import ProviderIdentityError
 from inv_trend.data.providers import CsvBarsProvider
-from inv_trend.storage.结构化存储_v3 import UnifiedStore
+from inv_trend.infra.结构化存储_v3 import UnifiedStore
 
 
 def ingest_csv(tmp_path, claims):

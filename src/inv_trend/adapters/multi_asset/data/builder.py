@@ -56,7 +56,7 @@ def build_unified_processed_data(
             source.timeframe,
         )
         cleaned = clean_ohlcv_frame(normalized)
-        cleaned_name = data_filename(
+        cleaned_name = _data_filename(
             [source.symbol],
             cleaned,
             source.timeframe,
@@ -99,7 +99,7 @@ def build_unified_processed_data(
     for (dataset, source_name, timeframe), frames in grouped_frames.items():
         merged = pd.concat(frames.values(), ignore_index=True, sort=False)
         merged = merged[MULTI_ASSET_BAR_COLUMNS].sort_values(["symbol", "date"]).reset_index(drop=True)
-        filename = data_filename(
+        filename = _data_filename(
             list(frames),
             merged,
             timeframe,
@@ -154,34 +154,34 @@ def build_unified_processed_data(
     }
 
 
-def data_filename(
+def _data_filename(
     symbols: list[str],
     df: pd.DataFrame,
     timeframe: str,
     status: str,
     prefix: str = "",
 ) -> str:
-    symbol_part = asset_range_name(symbols)
-    years = date_year_range(df)
-    name_parts = [sanitize(part) for part in [prefix, symbol_part, years, timeframe.lower(), status] if part]
+    symbol_part = _asset_range_name(symbols)
+    years = _date_year_range(df)
+    name_parts = [_sanitize(part) for part in [prefix, symbol_part, years, timeframe.lower(), status] if part]
     return "_".join(name_parts) + ".csv"
 
 
-def asset_range_name(symbols: list[str]) -> str:
-    clean = [sanitize(symbol).lower() for symbol in sorted(symbols)]
+def _asset_range_name(symbols: list[str]) -> str:
+    clean = [_sanitize(symbol).lower() for symbol in sorted(symbols)]
     if len(clean) <= 4:
         return "_".join(clean)
     return f"{len(clean)}assets"
 
 
-def date_year_range(df: pd.DataFrame) -> str:
+def _date_year_range(df: pd.DataFrame) -> str:
     if df.empty:
         return "empty"
     dates = pd.to_datetime(df["date"], utc=True)
     return f"{int(dates.min().year)}_{int(dates.max().year)}"
 
 
-def sanitize(value: object) -> str:
+def _sanitize(value: object) -> str:
     text = str(value).strip().lower()
     out = []
     for char in text:

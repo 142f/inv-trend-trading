@@ -21,7 +21,7 @@ from .历史资格 import HistoricalEligibility
 from .亏损归因 import attribute_trades
 
 
-def source_hash(root):
+def _source_hash(root):
     sha = hashlib.sha256()
     for path in sorted((Path(root) / 'src').rglob('*')):
         if path.suffix in {'.py', '.yaml', '.js', '.css'}:
@@ -34,7 +34,7 @@ def write_json(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False, default=str), encoding='utf-8')
 
 
-def validate_plan(plan):
+def _validate_plan(plan):
     expected = {'initial_equity': 100000., 'warmup_bars': 440, 'train_bars': 730,
                 'validation_bars': 180, 'min_folds': 3, 'development_end': '2026-04-20', 'test_end': '2026-09-06'}
     if any(plan.get(k) != v for k, v in expected.items()):
@@ -76,10 +76,10 @@ def run_audit(root, *, data_root=None, output=None, download=False, max_pages=No
     output.mkdir(parents=True, exist_ok=True)
     plan_path = root / 'config/永续策略审计计划.yaml'
     plan = yaml.safe_load(plan_path.read_text(encoding='utf-8'))
-    validate_plan(plan)
+    _validate_plan(plan)
     registry = ExperimentRegistry(output / '实验登记.jsonl',
                                   root=Path(storage_root) if storage_root else root)
-    code = source_hash(root)
+    code = _source_hash(root)
     try:
         git_result = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=root,
                                     capture_output=True, text=True, check=False)

@@ -11,6 +11,8 @@ from inv_trend.core.阶段协议_v1 import (
 from inv_trend.core.在线策略_v1 import Candidate, OnlineFeatures, OnlineStrategy
 from inv_trend.core.事件账户_v1 import CashBroker, ExecutionConfig
 
+__all__ = ["StageBase", "AcquisitionStage", "ProcessingStage", "SignalStage", "BacktestStage", "ReportStage"]
+
 
 class StageBase:
     name = ""

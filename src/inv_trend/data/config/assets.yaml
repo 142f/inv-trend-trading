@@ -83,52 +83,6 @@ instruments:
     earliest_valid_date: "2015-01-01"
     license: Dukascopy terms
     revision_overlap_bars: 10
-  QQQ:
-    instrument_id: QQQ.XNAS.ETF
-    source_symbol: QQQ
-    asset_class: equity
-    market: xnas
-    venue: xnas
-    base_asset: QQQ
-    quote_asset: USD
-    instrument_type: etf
-    quote_currency: USD
-    timezone: America/New_York
-    session_timezone: America/New_York
-    bar_close_rule: provider_native
-    price_basis: last
-    adjustment_method: provider_adjusted_close
-    session: regular
-    primary_source: yahoo_chart
-    fallback_sources: [alpha_vantage]
-    cross_validation_sources: []
-    earliest_valid_date: "1999-03-10"
-    adjustment_policy: provider_adjusted_close
-    license: Yahoo Finance terms
-    revision_overlap_bars: 10
-  SPY:
-    instrument_id: SPY.XNYS.ETF
-    source_symbol: SPY
-    asset_class: equity
-    market: xnys
-    venue: xnys
-    base_asset: SPY
-    quote_asset: USD
-    instrument_type: etf
-    quote_currency: USD
-    timezone: America/New_York
-    session_timezone: America/New_York
-    bar_close_rule: provider_native
-    price_basis: last
-    adjustment_method: provider_adjusted_close
-    session: regular
-    primary_source: yahoo_chart
-    fallback_sources: [alpha_vantage]
-    cross_validation_sources: []
-    earliest_valid_date: "1993-01-29"
-    adjustment_policy: provider_adjusted_close
-    license: Yahoo Finance terms
-    revision_overlap_bars: 10
   NVDA:
     instrument_id: NVDA.XNAS.EQUITY
     source_symbol: NVDA
@@ -3769,3 +3723,391 @@ instruments:
     adjustment_policy: provider_adjusted_close
     license: Yahoo Finance terms
     revision_overlap_bars: 10
+
+  # ---- 行业板块与三大指数检测范围（docs/行业与指数检测范围_v1.yaml 契约）----
+  XLE:
+    instrument_id: XLE.XNYS.ETF
+    source_symbol: XLE
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLE
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "10"
+    gics_sector: "Energy"
+  XLB:
+    instrument_id: XLB.XNYS.ETF
+    source_symbol: XLB
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLB
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "15"
+    gics_sector: "Materials"
+  XLI:
+    instrument_id: XLI.XNYS.ETF
+    source_symbol: XLI
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLI
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "20"
+    gics_sector: "Industrials"
+  XLY:
+    instrument_id: XLY.XNYS.ETF
+    source_symbol: XLY
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLY
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "25"
+    gics_sector: "Consumer Discretionary"
+  XLP:
+    instrument_id: XLP.XNYS.ETF
+    source_symbol: XLP
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLP
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "30"
+    gics_sector: "Consumer Staples"
+  XLV:
+    instrument_id: XLV.XNYS.ETF
+    source_symbol: XLV
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLV
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "35"
+    gics_sector: "Health Care"
+  XLF:
+    instrument_id: XLF.XNYS.ETF
+    source_symbol: XLF
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLF
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "40"
+    gics_sector: "Financials"
+  XLK:
+    instrument_id: XLK.XNYS.ETF
+    source_symbol: XLK
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLK
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "45"
+    gics_sector: "Information Technology"
+  XLC:
+    instrument_id: XLC.XNYS.ETF
+    source_symbol: XLC
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLC
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "50"
+    gics_sector: "Communication Services"
+  XLU:
+    instrument_id: XLU.XNYS.ETF
+    source_symbol: XLU
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLU
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "55"
+    gics_sector: "Utilities"
+  XLRE:
+    instrument_id: XLRE.XNYS.ETF
+    source_symbol: XLRE
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: XLRE
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-12-22"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: sector
+    gics_code: "60"
+    gics_sector: "Real Estate"
+  DIA:
+    instrument_id: DIA.XNYS.ETF
+    source_symbol: DIA
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: DIA
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1998-01-20"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: index
+    benchmark_role: dow_jones_industrial_average
+  SPY:
+    instrument_id: SPY.XNYS.ETF
+    source_symbol: SPY
+    asset_class: equity
+    market: xnys
+    venue: xnys
+    base_asset: SPY
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1993-01-29"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: index
+    benchmark_role: sp500
+  ONEQ:
+    instrument_id: ONEQ.XNAS.ETF
+    source_symbol: ONEQ
+    asset_class: equity
+    market: xnas
+    venue: xnas
+    base_asset: ONEQ
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "2003-09-26"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: index
+    benchmark_role: nasdaq_composite
+  QQQ:
+    instrument_id: QQQ.XNAS.ETF
+    source_symbol: QQQ
+    asset_class: equity
+    market: xnas
+    venue: xnas
+    base_asset: QQQ
+    quote_asset: USD
+    instrument_type: etf
+    quote_currency: USD
+    timezone: America/New_York
+    session_timezone: America/New_York
+    bar_close_rule: provider_native
+    price_basis: last
+    adjustment_method: provider_adjusted_close
+    session: regular
+    primary_source: yahoo_chart
+    fallback_sources: [alpha_vantage]
+    cross_validation_sources: [alpha_vantage]
+    earliest_valid_date: "1999-03-10"
+    adjustment_policy: provider_adjusted_close
+    license: Yahoo Finance terms
+    revision_overlap_bars: 10
+    role: index_secondary
+    benchmark_role: nasdaq_100

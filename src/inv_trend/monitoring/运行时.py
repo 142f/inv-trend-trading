@@ -16,9 +16,11 @@ from inv_trend.observability.脱敏 import redact
 
 from .执行记录 import RuntimeLedger
 from .健康 import HealthRecorder
-from .模型 import EventKind, digest
+from inv_trend.core.监控模型_v1 import EventKind, digest
 from .策略适配 import ReferenceAccount
 from .运行配置 import RuntimeConfig, Target
+
+__all__ = ["RuntimeStoppedError"]
 
 
 class ScanTimeoutError(TimeoutError):

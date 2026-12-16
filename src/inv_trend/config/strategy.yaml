@@ -85,6 +85,8 @@ daily_screening:
     b_min_score: 4.0
     a_min_families: 3
     b_min_families: 2
+    # 个股保持 false（零漂移）；行业/指数建议 true：均线三族共线，A 级需结构族同向。
+    require_structure_family_for_a: false
 
 trend_decision:
   execution_grade: A

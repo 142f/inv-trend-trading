@@ -53,10 +53,10 @@ class InMemorySignalRepository:
         self.states[(state.symbol, state.timeframe)] = state
 
     def is_new(self, signal: TurtleSignal) -> bool:
-        return signal_key(signal) not in self.signal_keys
+        return _signal_key(signal) not in self.signal_keys
 
     def save_signal(self, signal: TurtleSignal) -> None:
-        self.signal_keys.add(signal_key(signal))
+        self.signal_keys.add(_signal_key(signal))
         self.signals.append(signal)
 
     def load_cursor(self, symbol: str, timeframe: str) -> ScanCursor | None:
@@ -86,7 +86,7 @@ class InMemorySignalRepository:
         if position is not None:
             self.positions[key] = position
         if signal is not None:
-            self.signal_keys.add(signal_key(signal))
+            self.signal_keys.add(_signal_key(signal))
             self.signals.append(signal)
         if decision_event is not None:
             self.decision_events.append(dict(decision_event))
@@ -194,7 +194,7 @@ class JsonSignalRepository(InMemorySignalRepository):
         os.replace(temporary, self.path)
 
 
-def signal_key(signal: TurtleSignal) -> str:
+def _signal_key(signal: TurtleSignal) -> str:
     """Business identity: instrument/period/bar/signal/direction.
 
     Price and dataset version are deliberately excluded: a corrected dataset

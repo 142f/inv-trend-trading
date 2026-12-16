@@ -142,7 +142,10 @@ def test_short_history_is_incomplete_and_hides_long_indicators():
     assert row["sma"]["120"] is None
     assert row["ema"]["144"] is None
     assert row["ema"]["169"] is None
-    assert board.incomplete_entry(row)["reason"] == "warmup<169"
+    entry = board.incomplete_entry(row)
+    assert entry["reason"] == "warmup<169"
+    assert entry["short_by"] == board.MIN_BARS - row["bar_count"]
+    assert entry["first_bar"] == row["first_bar"]
 
 
 def test_lag1_relative_volume_excludes_the_current_bar():

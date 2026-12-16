@@ -23,7 +23,7 @@ from inv_trend.monitoring.健康 import HealthRecorder
 from inv_trend.monitoring.回放 import HistoricalReplay
 from inv_trend.monitoring.扫描器 import CodeVersion, MonitorScanner
 from inv_trend.monitoring.策略适配 import ReferenceAccount, TurtleEvaluator
-from inv_trend.monitoring.模型 import timeframe
+from inv_trend.core.监控模型_v1 import timeframe
 from inv_trend.monitoring.运行配置 import RuntimeConfig, load_runtime_config
 from inv_trend.monitoring.运行时 import MonitoringRuntime
 from inv_trend.observability.脱敏 import redact
@@ -54,7 +54,7 @@ def build_scanner(config: RuntimeConfig, *, purpose='live'):
                           TurtleEvaluator(MultiAssetTurtleStrategy(specs, rules)))
 
 
-def build_parser():
+def _build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, help='Runtime YAML; strategy rules remain in shared strategy YAML')
     parser.add_argument('--data-root', type=Path)
@@ -93,7 +93,7 @@ def build_parser():
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    args = _build_parser().parse_args(argv)
     try:
         config = load_runtime_config(args.config) if args.config else RuntimeConfig()
         overrides = {name: getattr(args, name) for name in ('data_root', 'runtime_dir')
@@ -135,6 +135,8 @@ def main(argv=None):
                 repository_error = type(exc).__name__ + ': ' + redact(str(exc))
             app = create_app(DashboardReader(store, config, repository,
                                              repository_error=repository_error, replay=replay))
+            from inv_trend.monitoring.K线 import freshness_report
+            print('kline freshness:', freshness_report(config.data_root), flush=True)
             uvicorn.run(app, host='127.0.0.1', port=args.port)
             return 0
         if args.command == 'notify':
